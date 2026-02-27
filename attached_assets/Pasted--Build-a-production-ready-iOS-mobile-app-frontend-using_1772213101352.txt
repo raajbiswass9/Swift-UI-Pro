@@ -1,0 +1,369 @@
+
+
+Build a production-ready iOS mobile app frontend using React Native (Expo).
+
+App Name: CosmicDo
+
+This is Phase 1 (MVP).
+
+IMPORTANT:
+* Do NOT connect to any real API
+* Use local JSON files as mock API responses
+* All data must be loaded from `/mock-data/*.json`
+* Structure code so real API can replace mock data later
+* Clean, scalable folder structure
+* No backend logic — frontend only
+
+---
+
+# 🎨 DESIGN STYLE
+
+Theme:
+
+* Dark cosmic theme
+* Deep navy / space gradient background
+* Subtle glow accents per planet color
+* Minimal, elegant, slightly mystical
+* Modern fintech-level UI polish
+* iOS-first design
+
+Typography:
+
+* Clean sans-serif
+* Slightly premium feel
+* Good spacing
+* Soft shadows and rounded cards
+
+---
+
+# 🧱 ARCHITECTURE REQUIREMENTS
+
+Use:
+
+* React Native (Expo)
+* Functional components + hooks
+* React Navigation (Stack + Bottom Tabs)
+* Local state (no Redux needed for MVP)
+* Modular component structure
+
+Folder structure:
+
+```
+/src
+  /navigation
+  /screens
+  /components
+  /mock-data
+  /services
+  /constants
+  /utils
+```
+
+Mock data must be stored as:
+
+```
+/mock-data/user.json
+/mock-data/tasks.json
+/mock-data/planetaryHours.json
+/mock-data/dailyEnergy.json
+```
+
+Create a fake data service:
+
+```
+/services/mockApi.js
+```
+
+That returns promises like:
+
+getUser()
+getTasks()
+getPlanetaryHours()
+getDailyEnergy()
+
+So it mimics real API structure.
+
+---
+
+# 📱 PHASE 1 FEATURES TO IMPLEMENT
+
+---
+
+## 1️⃣ Onboarding Flow
+
+Screens:
+
+### Welcome Screen
+
+* App logo
+* Tagline: “Align your tasks with the cosmos”
+* CTA button: Get Started
+
+### Birth Info Screen
+
+Fields:
+
+* Birth date (date picker)
+* Birth time (time picker)
+* Birth location (text input)
+* Save button
+
+On submit:
+
+* Save to local state
+* Navigate to main app
+
+Use mock `user.json` for structure.
+
+---
+
+## 2️⃣ Main Navigation
+
+Use Bottom Tabs:
+
+* Home
+* Tasks
+* Planetary Hours
+* Profile
+
+---
+
+## 3️⃣ Home Screen (Dashboard)
+
+Sections:
+
+### 🌌 Daily Cosmic Energy Card
+
+Load from dailyEnergy.json
+Display:
+
+* Title
+* Short summary (1–2 lines)
+* Highlighted planet if applicable
+
+Example:
+“Mercury in retrograde — avoid signing contracts.”
+
+---
+
+### 🪐 Current Planetary Hour
+
+From planetaryHours.json:
+
+* Show current ruling planet
+* Display start and end time
+* Planet icon
+* Small description
+
+---
+
+### ✨ Suggested Task Timing
+
+If tasks exist:
+
+* Show 1 suggested task
+* Show “Best time today: 14:00–15:00 (Venus Hour)”
+* Based on task category mapping
+
+Hardcode simple mapping:
+
+* creative → Venus
+* financial → Jupiter
+* communication → Mercury
+* health → Mars
+
+No real astrology calculation needed yet.
+
+---
+
+## 4️⃣ Tasks Screen
+
+Basic To-Do List
+
+Features:
+
+* List of tasks
+* Add task (modal)
+* Delete task
+* Mark complete
+* Filter: All / Completed / Pending
+
+Each Task has:
+
+* id
+* title
+* category (creative, financial, communication, health)
+* completed (boolean)
+* suggestedPlanet
+
+Use tasks.json as initial data.
+
+UI:
+
+* Card layout
+* Category tag with subtle color glow
+* Checkbox animation
+
+---
+
+## 5️⃣ Planetary Hours Screen
+
+Display list of 24 hours:
+
+Each item:
+
+* Time range
+* Ruling planet
+* Planet color indicator
+* Small 1-line meaning
+
+Highlight:
+
+* Current hour
+
+Use planetaryHours.json.
+
+Scrollable list.
+
+---
+
+## 6️⃣ Profile Screen
+
+Display:
+
+* Birth date
+* Birth time
+* Location
+* Edit button (non-functional for now)
+* Toggle for push notifications (UI only)
+
+---
+
+# 🔔 Push Notifications (UI Only)
+
+Create a mock toggle:
+“Enable optimal task notifications”
+
+Do NOT implement real push notifications.
+Just store boolean in local state.
+
+---
+
+# 📂 MOCK DATA STRUCTURE
+
+Create example mock JSON:
+
+user.json
+
+```
+{
+  "name": "User",
+  "birthDate": "1993-05-14",
+  "birthTime": "14:32",
+  "location": "London, UK"
+}
+```
+
+tasks.json
+
+```
+[
+  {
+    "id": "1",
+    "title": "Write blog post",
+    "category": "creative",
+    "completed": false
+  }
+]
+```
+
+planetaryHours.json
+
+```
+[
+  {
+    "start": "06:00",
+    "end": "07:00",
+    "planet": "Sun",
+    "meaning": "Leadership and visibility"
+  }
+]
+```
+
+dailyEnergy.json
+
+```
+{
+  "title": "Mercury Retrograde",
+  "summary": "Avoid signing contracts and double-check communications.",
+  "highlightPlanet": "Mercury"
+}
+```
+
+---
+
+# 🧩 COMPONENTS TO CREATE
+
+Reusable components:
+
+* CosmicCard
+* PlanetBadge
+* TaskItem
+* SectionHeader
+* PrimaryButton
+* GlowTag
+* CosmicBackground (gradient wrapper)
+
+---
+
+# 🧠 UX DETAILS
+
+* Smooth transitions
+* Subtle fade-in animations
+* Soft glowing planet badges
+* Empty state illustrations (minimal placeholder)
+
+Empty states:
+
+* “No tasks yet — align your first intention.”
+* “Cosmic data loading…”
+
+---
+
+# 🚫 DO NOT INCLUDE
+
+* No backend
+* No AI logic
+* No real astrology calculation
+* No social features
+* No calendar sync
+
+Keep MVP lean.
+
+---
+
+# 📈 FUTURE-PROOFING
+
+Code must be written so:
+
+* Mock API service can later be replaced with real API
+* Task model can be extended
+* User model can include natal chart later
+* Planetary calculation can be replaced with backend logic
+
+Use clean separation between:
+UI → service → data
+
+---
+
+# OUTPUT REQUIRED
+
+Generate:
+
+* Complete React Native project structure
+* All screens
+* Mock JSON files
+* Navigation setup
+* Reusable components
+* Minimal styling system
+* Ready to run in Expo
