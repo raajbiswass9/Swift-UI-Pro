@@ -1,0 +1,125 @@
+import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Task, User, CATEGORY_PLANET_MAP } from '@/services/mockApi';
+import tasksJson from '@/mock-data/tasks.json';
+import userJson from '@/mock-data/user.json';
+
+interface AppContextValue {
+  user: User | null;
+  setUser: (user: User) => void;
+  hasOnboarded: boolean;
+  setHasOnboarded: (val: boolean) => void;
+  tasks: Task[];
+  addTask: (title: string, category: Task['category']) => void;
+  deleteTask: (id: string) => void;
+  toggleTask: (id: string) => void;
+  notificationsEnabled: boolean;
+  setNotificationsEnabled: (val: boolean) => void;
+  isLoading: boolean;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+const STORAGE_KEYS = {
+  user: 'cosmicdo_user',
+  tasks: 'cosmicdo_tasks',
+  onboarded: 'cosmicdo_onboarded',
+  notifications: 'cosmicdo_notifications',
+};
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [user, setUserState] = useState<User | null>(null);
+  const [hasOnboarded, setHasOnboardedState] = useState(false);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [storedUser, storedTasks, storedOnboarded, storedNotif] = await Promise.all([
+          AsyncStorage.getItem(STORAGE_KEYS.user),
+          AsyncStorage.getItem(STORAGE_KEYS.tasks),
+          AsyncStorage.getItem(STORAGE_KEYS.onboarded),
+          AsyncStorage.getItem(STORAGE_KEYS.notifications),
+        ]);
+
+        if (storedUser) setUserState(JSON.parse(storedUser));
+        if (storedTasks) {
+          setTasks(JSON.parse(storedTasks));
+        } else {
+          setTasks(tasksJson as Task[]);
+        }
+        if (storedOnboarded === 'true') setHasOnboardedState(true);
+        if (storedNotif === 'true') setNotificationsEnabledState(true);
+      } catch (e) {
+        setTasks(tasksJson as Task[]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  const setUser = async (u: User) => {
+    setUserState(u);
+    await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(u));
+  };
+
+  const setHasOnboarded = async (val: boolean) => {
+    setHasOnboardedState(val);
+    await AsyncStorage.setItem(STORAGE_KEYS.onboarded, val ? 'true' : 'false');
+  };
+
+  const setNotificationsEnabled = async (val: boolean) => {
+    setNotificationsEnabledState(val);
+    await AsyncStorage.setItem(STORAGE_KEYS.notifications, val ? 'true' : 'false');
+  };
+
+  const addTask = async (title: string, category: Task['category']) => {
+    const newTask: Task = {
+      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+      title,
+      category,
+      completed: false,
+      suggestedPlanet: CATEGORY_PLANET_MAP[category] || 'Sun',
+    };
+    const updated = [...tasks, newTask];
+    setTasks(updated);
+    await AsyncStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(updated));
+  };
+
+  const deleteTask = async (id: string) => {
+    const updated = tasks.filter(t => t.id !== id);
+    setTasks(updated);
+    await AsyncStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(updated));
+  };
+
+  const toggleTask = async (id: string) => {
+    const updated = tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+    setTasks(updated);
+    await AsyncStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(updated));
+  };
+
+  const value = useMemo(() => ({
+    user,
+    setUser,
+    hasOnboarded,
+    setHasOnboarded,
+    tasks,
+    addTask,
+    deleteTask,
+    toggleTask,
+    notificationsEnabled,
+    setNotificationsEnabled,
+    isLoading,
+  }), [user, hasOnboarded, tasks, notificationsEnabled, isLoading]);
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+}

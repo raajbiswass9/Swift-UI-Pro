@@ -1,0 +1,37 @@
+[
+  {
+    "id": "1",
+    "title": "Write blog post",
+    "category": "creative",
+    "completed": false,
+    "suggestedPlanet": "Venus"
+  },
+  {
+    "id": "2",
+    "title": "Review investment portfolio",
+    "category": "financial",
+    "completed": false,
+    "suggestedPlanet": "Jupiter"
+  },
+  {
+    "id": "3",
+    "title": "Send project proposal",
+    "category": "communication",
+    "completed": true,
+    "suggestedPlanet": "Mercury"
+  },
+  {
+    "id": "4",
+    "title": "Morning meditation",
+    "category": "health",
+    "completed": false,
+    "suggestedPlanet": "Mars"
+  },
+  {
+    "id": "5",
+    "title": "Design new logo",
+    "category": "creative",
+    "completed": false,
+    "suggestedPlanet": "Venus"
+  }
+]
