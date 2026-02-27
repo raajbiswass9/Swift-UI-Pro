@@ -13,9 +13,11 @@ export interface User {
 export interface Task {
   id: string;
   title: string;
+  description?: string;
   category: 'creative' | 'financial' | 'communication' | 'health';
   completed: boolean;
   suggestedPlanet: string;
+  dueDate?: string;
 }
 
 export interface PlanetaryHour {

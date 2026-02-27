@@ -9,6 +9,7 @@ import {
   TextInput,
   Modal,
   Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -34,73 +35,169 @@ const CATEGORIES: { key: Task['category']; label: string }[] = [
 function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { addTask } = useApp();
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [category, setCategory] = useState<Task['category']>('creative');
+  const [dueDate, setDueDate] = useState('');
+  const [dueDateError, setDueDateError] = useState('');
   const insets = useSafeAreaInsets();
+
+  const validateDate = (val: string): boolean => {
+    if (!val.trim()) return true;
+    const match = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return false;
+    const [, y, m, d] = match;
+    const date = new Date(`${y}-${m}-${d}`);
+    return !isNaN(date.getTime()) && date.getMonth() + 1 === parseInt(m);
+  };
+
+  const handleDateChange = (val: string) => {
+    setDueDate(val);
+    if (val.trim() && !validateDate(val)) {
+      setDueDateError('Use YYYY-MM-DD format (e.g. 2025-06-15)');
+    } else {
+      setDueDateError('');
+    }
+  };
 
   const handleAdd = () => {
     if (!title.trim()) return;
-    addTask(title.trim(), category);
+    if (dueDate.trim() && !validateDate(dueDate)) return;
+    addTask(title.trim(), category, description, dueDate.trim() || undefined);
     setTitle('');
+    setDescription('');
     setCategory('creative');
+    setDueDate('');
+    setDueDateError('');
     onClose();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
+  const handleClose = () => {
+    setTitle('');
+    setDescription('');
+    setCategory('creative');
+    setDueDate('');
+    setDueDateError('');
+    onClose();
+  };
+
+  const isDateValid = !dueDate.trim() || validateDate(dueDate);
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.modalOverlay} onPress={onClose}>
-        <Pressable style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]} onPress={() => {}}>
-          {Platform.OS === 'ios' && (
-            <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-          )}
-          <View style={styles.modalContent}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>New Intention</Text>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <Pressable style={styles.modalOverlay} onPress={handleClose}>
+          <Pressable
+            style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}
+            onPress={() => {}}
+          >
+            {Platform.OS === 'ios' && (
+              <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+            )}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              <View style={styles.modalContent}>
+                <View style={styles.modalHandle} />
 
-            <TextInput
-              style={styles.textInput}
-              placeholder="What do you intend to do?"
-              placeholderTextColor={COLORS.textDim}
-              value={title}
-              onChangeText={setTitle}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleAdd}
-            />
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>New Intention</Text>
+                  <Pressable onPress={handleClose} hitSlop={10}>
+                    <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+                  </Pressable>
+                </View>
 
-            <Text style={styles.categoryLabel}>Category</Text>
-            <View style={styles.categoryRow}>
-              {CATEGORIES.map(c => (
-                <Pressable
-                  key={c.key}
-                  style={[
-                    styles.categoryChip,
-                    category === c.key && styles.categoryChipActive,
-                  ]}
-                  onPress={() => {
-                    setCategory(c.key);
-                    Haptics.selectionAsync();
-                  }}
-                >
-                  <Text style={[
-                    styles.categoryChipText,
-                    category === c.key && styles.categoryChipTextActive,
-                  ]}>
-                    {c.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>INTENTION</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="What do you intend to do?"
+                    placeholderTextColor={COLORS.textDim}
+                    value={title}
+                    onChangeText={setTitle}
+                    autoFocus
+                    returnKeyType="next"
+                  />
+                </View>
 
-            <PrimaryButton
-              onPress={handleAdd}
-              label="Align Intention"
-              disabled={!title.trim()}
-              style={styles.addButton}
-            />
-          </View>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>DESCRIPTION <Text style={styles.optionalLabel}>(optional)</Text></Text>
+                  <TextInput
+                    style={[styles.textInput, styles.textInputMultiline]}
+                    placeholder="Add details, notes, or context..."
+                    placeholderTextColor={COLORS.textDim}
+                    value={description}
+                    onChangeText={setDescription}
+                    multiline
+                    numberOfLines={3}
+                    textAlignVertical="top"
+                    returnKeyType="done"
+                  />
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>CATEGORY</Text>
+                  <View style={styles.categoryRow}>
+                    {CATEGORIES.map(c => (
+                      <Pressable
+                        key={c.key}
+                        style={[
+                          styles.categoryChip,
+                          category === c.key && styles.categoryChipActive,
+                        ]}
+                        onPress={() => {
+                          setCategory(c.key);
+                          Haptics.selectionAsync();
+                        }}
+                      >
+                        <Text style={[
+                          styles.categoryChipText,
+                          category === c.key && styles.categoryChipTextActive,
+                        ]}>
+                          {c.label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <View style={styles.dateLabelRow}>
+                    <Ionicons name="calendar-outline" size={14} color={COLORS.gold} />
+                    <Text style={styles.fieldLabel}>SCHEDULED DATE <Text style={styles.optionalLabel}>(optional)</Text></Text>
+                  </View>
+                  <TextInput
+                    style={[styles.textInput, dueDateError ? styles.textInputError : null]}
+                    placeholder="YYYY-MM-DD  (e.g. 2025-06-15)"
+                    placeholderTextColor={COLORS.textDim}
+                    value={dueDate}
+                    onChangeText={handleDateChange}
+                    keyboardType="numeric"
+                    returnKeyType="done"
+                  />
+                  {dueDateError ? (
+                    <Text style={styles.errorText}>{dueDateError}</Text>
+                  ) : (
+                    <Text style={styles.hintText}>Leave empty if no specific date is needed</Text>
+                  )}
+                </View>
+
+                <PrimaryButton
+                  onPress={handleAdd}
+                  label="Align Intention"
+                  disabled={!title.trim() || !isDateValid}
+                  style={styles.addButton}
+                />
+              </View>
+            </ScrollView>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -142,7 +239,12 @@ export default function TasksScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(80).springify()}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filterRow}
+          >
             {(['all', 'pending', 'completed'] as Filter[]).map(f => (
               <Pressable
                 key={f}
@@ -278,10 +380,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: COLORS.cardBorder,
+    maxHeight: '92%',
   },
   modalContent: {
     padding: 24,
-    gap: 16,
+    gap: 18,
   },
   modalHandle: {
     width: 36,
@@ -291,27 +394,67 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 4,
   },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   modalTitle: {
     fontSize: 22,
     fontFamily: 'Inter_600SemiBold',
     color: COLORS.text,
+  },
+  fieldGroup: {
+    gap: 8,
+  },
+  fieldLabel: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    color: COLORS.textSecondary,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  optionalLabel: {
+    color: COLORS.textDim,
+    fontFamily: 'Inter_400Regular',
+    letterSpacing: 0,
+    textTransform: 'none',
+    fontSize: 10,
+  },
+  dateLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   textInput: {
     backgroundColor: COLORS.card,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    padding: 16,
-    fontSize: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    fontSize: 15,
     fontFamily: 'Inter_400Regular',
     color: COLORS.text,
   },
-  categoryLabel: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.textSecondary,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+  textInputMultiline: {
+    minHeight: 80,
+    paddingTop: 13,
+  },
+  textInputError: {
+    borderColor: '#FF5E5E60',
+  },
+  hintText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.textDim,
+    marginTop: -2,
+  },
+  errorText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: '#FF5E5E',
+    marginTop: -2,
   },
   categoryRow: {
     flexDirection: 'row',
