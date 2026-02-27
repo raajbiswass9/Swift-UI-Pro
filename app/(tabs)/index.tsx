@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -14,20 +14,69 @@ import { PlanetBadge, PlanetOrb } from '@/components/PlanetBadge';
 import { GlowTag } from '@/components/GlowTag';
 import { SectionHeader } from '@/components/SectionHeader';
 import { useApp } from '@/context/AppContext';
-import { getDailyEnergy, getPlanetaryHours, DailyEnergy, PlanetaryHour, CATEGORY_PLANET_MAP } from '@/services/mockApi';
+import {
+  getDailyEnergy,
+  getPlanetaryHours,
+  DailyEnergy,
+  PlanetaryHour,
+} from '@/services/mockApi';
 import { COLORS } from '@/constants/colors';
 import { Ionicons } from '@expo/vector-icons';
+import { Task } from '@/services/mockApi';
+
+function timeStrToMinutes(timeStr: string): number {
+  const [h, m] = timeStr.split(':').map(Number);
+  return h * 60 + (m || 0);
+}
 
 function getCurrentHour(hours: PlanetaryHour[]): PlanetaryHour | null {
   const now = new Date();
-  const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  return hours.find(h => currentTime >= h.start && currentTime < h.end) || hours[0];
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const found = hours.find(h => {
+    const start = timeStrToMinutes(h.start);
+    const end = timeStrToMinutes(h.end);
+
+    if (end === 0) {
+      return currentMinutes >= start;
+    }
+    if (start > end) {
+      return currentMinutes >= start || currentMinutes < end;
+    }
+    return currentMinutes >= start && currentMinutes < end;
+  });
+
+  return found || hours[0] || null;
 }
 
-function getSuggestedTask(tasks: ReturnType<typeof useApp>['tasks'], currentPlanet: string) {
+function getTodayString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getSuggestedTask(tasks: Task[], currentPlanet: string): Task | null {
   const pending = tasks.filter(t => !t.completed);
-  const aligned = pending.find(t => t.suggestedPlanet === currentPlanet);
-  return aligned || pending[0] || null;
+  if (pending.length === 0) return null;
+
+  const today = getTodayString();
+
+  const todayTasks = pending.filter(t => t.dueDate === today);
+
+  if (todayTasks.length > 0) {
+    const planetAlignedToday = todayTasks.find(t => t.suggestedPlanet === currentPlanet);
+    return planetAlignedToday || todayTasks[0];
+  }
+
+  const planetAligned = pending
+    .filter(t => !t.dueDate)
+    .find(t => t.suggestedPlanet === currentPlanet);
+  if (planetAligned) return planetAligned;
+
+  const anyWithoutDate = pending.find(t => !t.dueDate);
+  return anyWithoutDate || pending[0];
 }
 
 export default function HomeScreen() {
@@ -40,6 +89,10 @@ export default function HomeScreen() {
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
 
+  const refreshCurrentHour = useCallback((loadedHours: PlanetaryHour[]) => {
+    setCurrentHour(getCurrentHour(loadedHours));
+  }, []);
+
   useEffect(() => {
     getDailyEnergy().then(setEnergy);
     getPlanetaryHours().then(h => {
@@ -48,21 +101,44 @@ export default function HomeScreen() {
     });
   }, []);
 
-  const suggestedTask = currentHour ? getSuggestedTask(tasks, currentHour.planet) : null;
+  useEffect(() => {
+    if (hours.length === 0) return;
+    const interval = setInterval(() => {
+      refreshCurrentHour(hours);
+    }, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [hours, refreshCurrentHour]);
+
+  const suggestedTask = currentHour
+    ? getSuggestedTask(tasks, currentHour.planet)
+    : null;
+
   const now = new Date();
-  const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  const greeting =
+    now.getHours() < 12
+      ? 'Good morning'
+      : now.getHours() < 17
+      ? 'Good afternoon'
+      : 'Good evening';
   const displayName = user?.name || 'Seeker';
+  const today = getTodayString();
 
   const energyPlanetColors = energy
     ? COLORS.planets[energy.highlightPlanet as keyof typeof COLORS.planets]
     : null;
+
+  const isTaskToday =
+    suggestedTask?.dueDate === today;
 
   return (
     <CosmicBackground>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scroll, { paddingTop: topPadding + 16, paddingBottom: bottomPadding + 100 }]}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: topPadding + 16, paddingBottom: bottomPadding + 100 },
+        ]}
       >
         <Animated.View entering={FadeInDown.delay(0).springify()} style={styles.header}>
           <View>
@@ -86,11 +162,18 @@ export default function HomeScreen() {
                 <PlanetOrb planet={energy.highlightPlanet} size={52} />
               </View>
               <View style={styles.energyBottom}>
-                <View style={[
-                  styles.intensityBadge,
-                  { backgroundColor: energyPlanetColors?.bg || COLORS.accentGlow }
-                ]}>
-                  <Text style={[styles.intensityText, { color: energyPlanetColors?.color || COLORS.accent }]}>
+                <View
+                  style={[
+                    styles.intensityBadge,
+                    { backgroundColor: energyPlanetColors?.bg || COLORS.accentGlow },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.intensityText,
+                      { color: energyPlanetColors?.color || COLORS.accent },
+                    ]}
+                  >
                     {energy.intensity} intensity
                   </Text>
                 </View>
@@ -107,7 +190,11 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInDown.delay(160).springify()} style={styles.section}>
           <SectionHeader title="Current Planetary Hour" />
           {currentHour ? (
-            <CosmicCard glowColor={COLORS.planets[currentHour.planet as keyof typeof COLORS.planets]?.color}>
+            <CosmicCard
+              glowColor={
+                COLORS.planets[currentHour.planet as keyof typeof COLORS.planets]?.color
+              }
+            >
               <View style={styles.hourRow}>
                 <PlanetOrb planet={currentHour.planet} size={48} />
                 <View style={styles.hourInfo}>
@@ -118,7 +205,9 @@ export default function HomeScreen() {
                       <Text style={styles.nowText}>NOW</Text>
                     </View>
                   </View>
-                  <Text style={styles.hourTime}>{currentHour.start} – {currentHour.end}</Text>
+                  <Text style={styles.hourTime}>
+                    {currentHour.start} – {currentHour.end}
+                  </Text>
                   <Text style={styles.hourMeaning}>{currentHour.meaning}</Text>
                 </View>
               </View>
@@ -133,16 +222,40 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInDown.delay(240).springify()} style={styles.section}>
           <SectionHeader title="Suggested Task" />
           {suggestedTask ? (
-            <CosmicCard glowColor={COLORS.categories[suggestedTask.category as keyof typeof COLORS.categories]?.color}>
+            <CosmicCard
+              glowColor={
+                COLORS.categories[suggestedTask.category as keyof typeof COLORS.categories]
+                  ?.color
+              }
+            >
               <View style={styles.suggestRow}>
-                <Ionicons name="bulb-outline" size={20} color={COLORS.gold} />
+                <Ionicons
+                  name={isTaskToday ? 'calendar' : 'bulb-outline'}
+                  size={20}
+                  color={isTaskToday ? COLORS.success : COLORS.gold}
+                />
                 <View style={styles.suggestContent}>
+                  {isTaskToday && (
+                    <View style={styles.todayBadge}>
+                      <Text style={styles.todayBadgeText}>Scheduled for today</Text>
+                    </View>
+                  )}
                   <Text style={styles.suggestTitle}>{suggestedTask.title}</Text>
+                  {suggestedTask.description ? (
+                    <Text style={styles.suggestDescription}>
+                      {suggestedTask.description}
+                    </Text>
+                  ) : null}
                   <View style={styles.suggestMeta}>
-                    <GlowTag label={suggestedTask.category} category={suggestedTask.category} />
+                    <GlowTag
+                      label={suggestedTask.category}
+                      category={suggestedTask.category}
+                    />
                     {currentHour && (
                       <Text style={styles.suggestTime}>
-                        Best now — {currentHour.planet} Hour
+                        {isTaskToday
+                          ? `${currentHour.planet} Hour`
+                          : `Best now — ${currentHour.planet} Hour`}
                       </Text>
                     )}
                   </View>
@@ -151,7 +264,9 @@ export default function HomeScreen() {
             </CosmicCard>
           ) : (
             <CosmicCard>
-              <Text style={styles.emptyText}>No tasks yet — align your first intention.</Text>
+              <Text style={styles.emptyText}>
+                No tasks yet — align your first intention.
+              </Text>
             </CosmicCard>
           )}
         </Animated.View>
@@ -295,7 +410,24 @@ const styles = StyleSheet.create({
   },
   suggestContent: {
     flex: 1,
-    gap: 8,
+    gap: 6,
+  },
+  todayBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(74, 222, 128, 0.12)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(74, 222, 128, 0.3)',
+    marginBottom: 2,
+  },
+  todayBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    color: COLORS.success,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   suggestTitle: {
     fontSize: 16,
@@ -303,11 +435,18 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     lineHeight: 22,
   },
+  suggestDescription: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.textSecondary,
+    lineHeight: 18,
+  },
   suggestMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     flexWrap: 'wrap',
+    marginTop: 2,
   },
   suggestTime: {
     fontSize: 12,

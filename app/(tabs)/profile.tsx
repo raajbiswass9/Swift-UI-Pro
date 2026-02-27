@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -21,8 +21,75 @@ import { CosmicCard } from '@/components/CosmicCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { PlanetOrb } from '@/components/PlanetBadge';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { WheelPicker, PICKER_HEIGHT } from '@/components/WheelPicker';
 import { useApp } from '@/context/AppContext';
 import { COLORS } from '@/constants/colors';
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const START_YEAR = 1940;
+const END_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) =>
+  String(START_YEAR + i)
+);
+
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1));
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+const PERIODS = ['AM', 'PM'];
+
+function getDaysInMonth(monthIdx: number, yearIdx: number): string[] {
+  const year = START_YEAR + yearIdx;
+  const count = new Date(year, monthIdx + 1, 0).getDate();
+  return Array.from({ length: count }, (_, i) => String(i + 1));
+}
+
+function parseBirthDate(dateStr: string) {
+  if (!dateStr) return { monthIdx: 0, dayIdx: 0, yearIdx: 50 };
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return { monthIdx: 0, dayIdx: 0, yearIdx: 50 };
+  const [y, m, d] = parts.map(Number);
+  return {
+    monthIdx: Math.max(0, Math.min(11, m - 1)),
+    dayIdx: Math.max(0, d - 1),
+    yearIdx: Math.max(0, Math.min(YEARS.length - 1, y - START_YEAR)),
+  };
+}
+
+function formatBirthDate(monthIdx: number, dayIdx: number, yearIdx: number): string {
+  const year = START_YEAR + yearIdx;
+  const month = String(monthIdx + 1).padStart(2, '0');
+  const day = String(dayIdx + 1).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseBirthTime(timeStr: string) {
+  if (!timeStr) return { hourIdx: 7, minuteIdx: 0, periodIdx: 0 };
+  const parts = timeStr.split(':');
+  if (parts.length < 2) return { hourIdx: 7, minuteIdx: 0, periodIdx: 0 };
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const period = h >= 12 ? 1 : 0;
+  const hour12 = h % 12 || 12;
+  return {
+    hourIdx: Math.max(0, Math.min(11, hour12 - 1)),
+    minuteIdx: Math.max(0, Math.min(59, m)),
+    periodIdx: period,
+  };
+}
+
+function formatBirthTime(hourIdx: number, minuteIdx: number, periodIdx: number): string {
+  const hour12 = hourIdx + 1;
+  let hour24: number;
+  if (periodIdx === 0) {
+    hour24 = hour12 === 12 ? 0 : hour12;
+  } else {
+    hour24 = hour12 === 12 ? 12 : hour12 + 12;
+  }
+  return `${String(hour24).padStart(2, '0')}:${String(minuteIdx).padStart(2, '0')}`;
+}
 
 function EditBirthInfoModal({
   visible,
@@ -34,14 +101,45 @@ function EditBirthInfoModal({
   const { user, setUser } = useApp();
   const insets = useSafeAreaInsets();
 
-  const [birthDate, setBirthDate] = useState(user?.birthDate || '');
-  const [birthTime, setBirthTime] = useState(user?.birthTime || '');
+  const initialDate = parseBirthDate(user?.birthDate || '');
+  const initialTime = parseBirthTime(user?.birthTime || '');
+
+  const [monthIdx, setMonthIdx] = useState(initialDate.monthIdx);
+  const [dayIdx, setDayIdx] = useState(initialDate.dayIdx);
+  const [yearIdx, setYearIdx] = useState(initialDate.yearIdx);
+  const [hourIdx, setHourIdx] = useState(initialTime.hourIdx);
+  const [minuteIdx, setMinuteIdx] = useState(initialTime.minuteIdx);
+  const [periodIdx, setPeriodIdx] = useState(initialTime.periodIdx);
   const [location, setLocation] = useState(user?.location || '');
   const [saving, setSaving] = useState(false);
 
-  const handleOpen = () => {
-    setBirthDate(user?.birthDate || '');
-    setBirthTime(user?.birthTime || '');
+  const days = getDaysInMonth(monthIdx, yearIdx);
+
+  const handleMonthChange = useCallback((idx: number) => {
+    setMonthIdx(idx);
+    const newDays = getDaysInMonth(idx, yearIdx);
+    if (dayIdx >= newDays.length) {
+      setDayIdx(newDays.length - 1);
+    }
+  }, [yearIdx, dayIdx]);
+
+  const handleYearChange = useCallback((idx: number) => {
+    setYearIdx(idx);
+    const newDays = getDaysInMonth(monthIdx, idx);
+    if (dayIdx >= newDays.length) {
+      setDayIdx(newDays.length - 1);
+    }
+  }, [monthIdx, dayIdx]);
+
+  const handleShow = () => {
+    const d = parseBirthDate(user?.birthDate || '');
+    const t = parseBirthTime(user?.birthTime || '');
+    setMonthIdx(d.monthIdx);
+    setDayIdx(d.dayIdx);
+    setYearIdx(d.yearIdx);
+    setHourIdx(t.hourIdx);
+    setMinuteIdx(t.minuteIdx);
+    setPeriodIdx(t.periodIdx);
     setLocation(user?.location || '');
   };
 
@@ -49,8 +147,8 @@ function EditBirthInfoModal({
     setSaving(true);
     await setUser({
       name: user?.name || 'Seeker',
-      birthDate: birthDate.trim(),
-      birthTime: birthTime.trim(),
+      birthDate: formatBirthDate(monthIdx, dayIdx, yearIdx),
+      birthTime: formatBirthTime(hourIdx, minuteIdx, periodIdx),
       location: location.trim(),
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -64,81 +162,126 @@ function EditBirthInfoModal({
       transparent
       animationType="slide"
       onRequestClose={onClose}
-      onShow={handleOpen}
+      onShow={handleShow}
     >
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <Pressable style={styles.modalOverlay} onPress={onClose}>
-          <Pressable
-            style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}
-            onPress={() => {}}
+      <Pressable style={styles.modalOverlay} onPress={onClose}>
+        <Pressable
+          style={[styles.modalSheet, { paddingBottom: insets.bottom + 20 }]}
+          onPress={() => {}}
+        >
+          {Platform.OS === 'ios' && (
+            <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+          )}
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
           >
-            {Platform.OS === 'ios' && (
-              <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-            )}
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              bounces={false}
-            >
-              <View style={styles.modalContent}>
-                <View style={styles.modalHandle} />
-                <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Edit Birth Info</Text>
-                  <Pressable onPress={onClose} hitSlop={10}>
-                    <Ionicons name="close" size={22} color={COLORS.textSecondary} />
-                  </Pressable>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHandle} />
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Edit Birth Info</Text>
+                <Pressable onPress={onClose} hitSlop={10}>
+                  <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+                </Pressable>
+              </View>
+
+              <View style={styles.pickerSection}>
+                <View style={styles.pickerLabelRow}>
+                  <View style={styles.pickerLabelIcon}>
+                    <Ionicons name="calendar-outline" size={14} color={COLORS.accent} />
+                  </View>
+                  <Text style={styles.pickerLabel}>BIRTH DATE</Text>
                 </View>
 
-                <View style={styles.editField}>
-                  <View style={styles.editFieldLabel}>
-                    <View style={styles.editFieldIcon}>
-                      <Ionicons name="calendar-outline" size={15} color={COLORS.accent} />
-                    </View>
-                    <Text style={styles.editLabel}>BIRTH DATE</Text>
+                <View style={styles.pickerRow}>
+                  <View style={styles.pickerColLabels}>
+                    <Text style={styles.colLabel}>Month</Text>
+                    <Text style={styles.colLabel}>Day</Text>
+                    <Text style={styles.colLabel}>Year</Text>
                   </View>
-                  <TextInput
-                    style={styles.editInput}
-                    value={birthDate}
-                    onChangeText={setBirthDate}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor={COLORS.textDim}
-                    keyboardType="numeric"
-                    returnKeyType="next"
-                  />
-                  <Text style={styles.editHint}>Format: YYYY-MM-DD (e.g. 1993-05-14)</Text>
+                  <View style={styles.pickerWheels}>
+                    <WheelPicker
+                      flex={3}
+                      items={MONTHS}
+                      selectedIndex={monthIdx}
+                      onSelect={handleMonthChange}
+                    />
+                    <View style={styles.pickerDivider} />
+                    <WheelPicker
+                      key={`day-${monthIdx}-${yearIdx}`}
+                      flex={2}
+                      items={days}
+                      selectedIndex={Math.min(dayIdx, days.length - 1)}
+                      onSelect={setDayIdx}
+                    />
+                    <View style={styles.pickerDivider} />
+                    <WheelPicker
+                      flex={2}
+                      items={YEARS}
+                      selectedIndex={yearIdx}
+                      onSelect={handleYearChange}
+                    />
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.sectionDivider} />
+
+              <View style={styles.pickerSection}>
+                <View style={styles.pickerLabelRow}>
+                  <View style={styles.pickerLabelIcon}>
+                    <Ionicons name="time-outline" size={14} color={COLORS.accent} />
+                  </View>
+                  <Text style={styles.pickerLabel}>BIRTH TIME</Text>
                 </View>
 
-                <View style={styles.editField}>
-                  <View style={styles.editFieldLabel}>
-                    <View style={styles.editFieldIcon}>
-                      <Ionicons name="time-outline" size={15} color={COLORS.accent} />
-                    </View>
-                    <Text style={styles.editLabel}>BIRTH TIME</Text>
+                <View style={styles.pickerRow}>
+                  <View style={styles.pickerColLabels}>
+                    <Text style={styles.colLabel}>Hour</Text>
+                    <Text style={styles.colLabel}>Min</Text>
+                    <Text style={styles.colLabel}>AM/PM</Text>
                   </View>
-                  <TextInput
-                    style={styles.editInput}
-                    value={birthTime}
-                    onChangeText={setBirthTime}
-                    placeholder="HH:MM (e.g. 14:32)"
-                    placeholderTextColor={COLORS.textDim}
-                    keyboardType="numeric"
-                    returnKeyType="next"
-                  />
-                  <Text style={styles.editHint}>24-hour format recommended</Text>
+                  <View style={styles.pickerWheels}>
+                    <WheelPicker
+                      flex={2}
+                      items={HOURS_12}
+                      selectedIndex={hourIdx}
+                      onSelect={setHourIdx}
+                    />
+                    <View style={styles.pickerDivider} />
+                    <WheelPicker
+                      flex={2}
+                      items={MINUTES}
+                      selectedIndex={minuteIdx}
+                      onSelect={setMinuteIdx}
+                    />
+                    <View style={styles.pickerDivider} />
+                    <WheelPicker
+                      flex={2}
+                      items={PERIODS}
+                      selectedIndex={periodIdx}
+                      onSelect={setPeriodIdx}
+                    />
+                  </View>
                 </View>
+              </View>
 
-                <View style={styles.editField}>
-                  <View style={styles.editFieldLabel}>
-                    <View style={styles.editFieldIcon}>
-                      <Ionicons name="location-outline" size={15} color={COLORS.accent} />
+              <View style={styles.sectionDivider} />
+
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              >
+                <View style={styles.locationField}>
+                  <View style={styles.pickerLabelRow}>
+                    <View style={styles.pickerLabelIcon}>
+                      <Ionicons name="location-outline" size={14} color={COLORS.accent} />
                     </View>
-                    <Text style={styles.editLabel}>LOCATION</Text>
+                    <Text style={styles.pickerLabel}>LOCATION</Text>
                   </View>
                   <TextInput
-                    style={styles.editInput}
+                    style={styles.locationInput}
                     value={location}
                     onChangeText={setLocation}
                     placeholder="City, Country (e.g. London, UK)"
@@ -147,18 +290,18 @@ function EditBirthInfoModal({
                     onSubmitEditing={handleSave}
                   />
                 </View>
+              </KeyboardAvoidingView>
 
-                <PrimaryButton
-                  onPress={handleSave}
-                  label="Save Changes"
-                  loading={saving}
-                  style={styles.saveButton}
-                />
-              </View>
-            </ScrollView>
-          </Pressable>
+              <PrimaryButton
+                onPress={handleSave}
+                label="Save Changes"
+                loading={saving}
+                style={styles.saveButton}
+              />
+            </View>
+          </ScrollView>
         </Pressable>
-      </KeyboardAvoidingView>
+      </Pressable>
     </Modal>
   );
 }
@@ -199,10 +342,24 @@ export default function ProfileScreen() {
     const parts = dateStr.split('-');
     if (parts.length !== 3) return dateStr;
     const [year, month, day] = parts;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
     const m = parseInt(month, 10);
     if (m < 1 || m > 12) return dateStr;
     return `${months[m - 1]} ${parseInt(day, 10)}, ${year}`;
+  };
+
+  const formatTime = (timeStr: string) => {
+    if (!timeStr) return '—';
+    const parts = timeStr.split(':');
+    if (parts.length < 2) return timeStr;
+    const h = parseInt(parts[0], 10);
+    const m = parts[1];
+    const period = h >= 12 ? 'PM' : 'AM';
+    const hour12 = h % 12 || 12;
+    return `${hour12}:${m} ${period}`;
   };
 
   return (
@@ -210,7 +367,10 @@ export default function ProfileScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scroll, { paddingTop: topPadding + 16, paddingBottom: bottomPadding + 100 }]}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: topPadding + 16, paddingBottom: bottomPadding + 100 },
+        ]}
       >
         <Animated.View entering={FadeInDown.delay(0).springify()} style={styles.header}>
           <Text style={styles.screenTitle}>Profile</Text>
@@ -237,13 +397,15 @@ export default function ProfileScreen() {
             <Text style={styles.statLabel}>Completed</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: COLORS.gold }]}>{totalCount - completedCount}</Text>
+            <Text style={[styles.statNumber, { color: COLORS.gold }]}>
+              {totalCount - completedCount}
+            </Text>
             <Text style={styles.statLabel}>Pending</Text>
           </View>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(180).springify()} style={styles.section}>
-          <View style={styles.sectionHeader}>
+          <View style={styles.sectionHeaderRow}>
             <SectionHeader title="Birth Information" />
             <Pressable
               style={styles.editBtn}
@@ -266,7 +428,7 @@ export default function ProfileScreen() {
             <InfoRow
               icon="time-outline"
               label="Birth Time"
-              value={user?.birthTime || '—'}
+              value={user?.birthTime ? formatTime(user.birthTime) : '—'}
             />
             <View style={styles.rowDivider} />
             <InfoRow
@@ -287,7 +449,9 @@ export default function ProfileScreen() {
                 </View>
                 <View style={styles.settingTextGroup}>
                   <Text style={styles.settingLabel}>Optimal Task Notifications</Text>
-                  <Text style={styles.settingDescription}>Alert me during aligned planetary hours</Text>
+                  <Text style={styles.settingDescription}>
+                    Alert me during aligned planetary hours
+                  </Text>
                 </View>
               </View>
               <Switch
@@ -310,7 +474,9 @@ export default function ProfileScreen() {
                 </View>
                 <View style={styles.settingTextGroup}>
                   <Text style={styles.settingLabel}>CosmicDo</Text>
-                  <Text style={styles.settingDescription}>Align your tasks with the cosmos</Text>
+                  <Text style={styles.settingDescription}>
+                    Align your tasks with the cosmos
+                  </Text>
                 </View>
               </View>
               <Text style={styles.versionText}>v1.0</Text>
@@ -319,21 +485,14 @@ export default function ProfileScreen() {
         </Animated.View>
       </ScrollView>
 
-      <EditBirthInfoModal
-        visible={showEditModal}
-        onClose={() => setShowEditModal(false)}
-      />
+      <EditBirthInfoModal visible={showEditModal} onClose={() => setShowEditModal(false)} />
     </CosmicBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    paddingHorizontal: 20,
-  },
-  header: {
-    marginBottom: 24,
-  },
+  scroll: { paddingHorizontal: 20 },
+  header: { marginBottom: 24 },
   screenTitle: {
     fontSize: 32,
     fontFamily: 'Inter_600SemiBold',
@@ -382,11 +541,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: COLORS.textSecondary,
   },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 28,
-  },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 28 },
   statCard: {
     flex: 1,
     backgroundColor: COLORS.card,
@@ -397,9 +552,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  statCardMiddle: {
-    borderColor: COLORS.success + '30',
-  },
+  statCardMiddle: { borderColor: COLORS.success + '30' },
   statNumber: {
     fontSize: 26,
     fontFamily: 'Inter_600SemiBold',
@@ -411,10 +564,8 @@ const styles = StyleSheet.create({
     color: COLORS.textDim,
     letterSpacing: 0.3,
   },
-  section: {
-    marginBottom: 16,
-  },
-  sectionHeader: {
+  section: { marginBottom: 16 },
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -450,10 +601,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  infoContent: {
-    flex: 1,
-    gap: 2,
-  },
+  infoContent: { flex: 1, gap: 2 },
   infoLabel: {
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
@@ -483,9 +631,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  settingTextGroup: {
-    flex: 1,
-  },
+  settingTextGroup: { flex: 1 },
   settingIconWrap: {
     width: 36,
     height: 36,
@@ -512,18 +658,18 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     overflow: 'hidden',
-    backgroundColor: Platform.OS !== 'ios' ? COLORS.backgroundLight : 'transparent',
+    backgroundColor: Platform.OS !== 'ios' ? COLORS.backgroundMid : 'transparent',
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: COLORS.cardBorder,
-    maxHeight: '88%',
+    maxHeight: '92%',
   },
   modalContent: {
     padding: 24,
@@ -547,31 +693,68 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: COLORS.text,
   },
-  editField: {
-    gap: 8,
-  },
-  editFieldLabel: {
+  pickerSection: { gap: 12 },
+  pickerLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
   },
-  editFieldIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+  pickerLabelIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: COLORS.accentGlow,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  editLabel: {
+  pickerLabel: {
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
     color: COLORS.textSecondary,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
-  editInput: {
+  pickerRow: {
     backgroundColor: COLORS.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  pickerColLabels: {
+    flexDirection: 'row',
+    paddingHorizontal: 4,
+    marginBottom: 4,
+  },
+  colLabel: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 10,
+    fontFamily: 'Inter_500Medium',
+    color: COLORS.textDim,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  pickerWheels: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: PICKER_HEIGHT,
+  },
+  pickerDivider: {
+    width: 1,
+    height: '60%',
+    backgroundColor: COLORS.separator,
+    marginHorizontal: 2,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: COLORS.separator,
+  },
+  locationField: { gap: 10 },
+  locationInput: {
+    backgroundColor: 'rgba(15,26,61,0.6)',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
@@ -580,12 +763,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
     color: COLORS.text,
-  },
-  editHint: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.textDim,
-    marginTop: -2,
   },
   saveButton: {},
 });
