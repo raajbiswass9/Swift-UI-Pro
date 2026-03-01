@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Task, User, CATEGORY_PLANET_MAP } from '@/services/mockApi';
+import { Task, TaskPriority, User, CATEGORY_PLANET_MAP } from '@/services/mockApi';
 import tasksJson from '@/mock-data/tasks.json';
 
 interface AppContextValue {
@@ -9,7 +9,14 @@ interface AppContextValue {
   hasOnboarded: boolean;
   setHasOnboarded: (val: boolean) => void;
   tasks: Task[];
-  addTask: (title: string, category: Task['category'], description?: string, dueDate?: string) => void;
+  addTask: (
+    title: string,
+    category: Task['category'],
+    description?: string,
+    dueDate?: string,
+    duration?: string,
+    priority?: TaskPriority
+  ) => void;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
   notificationsEnabled: boolean;
@@ -79,7 +86,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     title: string,
     category: Task['category'],
     description?: string,
-    dueDate?: string
+    dueDate?: string,
+    duration?: string,
+    priority?: TaskPriority
   ) => {
     const newTask: Task = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -89,6 +98,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completed: false,
       suggestedPlanet: CATEGORY_PLANET_MAP[category] || 'Sun',
       dueDate: dueDate?.trim() || undefined,
+      duration: duration || undefined,
+      priority: priority || undefined,
     };
     const updated = [...tasks, newTask];
     setTasks(updated);

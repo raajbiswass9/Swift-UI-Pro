@@ -7,7 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Task } from '@/services/mockApi';
+import { Task, PRIORITY_CONFIG } from '@/services/mockApi';
 import { GlowTag } from '@/components/GlowTag';
 import { PlanetBadge } from '@/components/PlanetBadge';
 import { COLORS } from '@/constants/colors';
@@ -55,54 +55,76 @@ export function TaskItem({ task, onToggle, onDelete }: Props) {
     onDelete(task.id);
   };
 
-  const hasExtra = !!(task.description || task.dueDate);
+  const priorityCfg = task.priority ? PRIORITY_CONFIG[task.priority] : null;
 
   return (
     <Animated.View style={[styles.container, animStyle]}>
-      <View style={styles.topRow}>
-        <Pressable style={styles.checkbox} onPress={handleToggle}>
-          <View style={[
-            styles.checkboxInner,
-            task.completed && styles.checkboxChecked,
-          ]}>
-            <Animated.View style={checkAnimStyle}>
-              {task.completed && (
-                <Ionicons name="checkmark" size={13} color="#fff" />
-              )}
-            </Animated.View>
-          </View>
-        </Pressable>
-
-        <View style={styles.content}>
-          <Text style={[styles.title, task.completed && styles.titleDone]}>
-            {task.title}
-          </Text>
-          <View style={styles.meta}>
-            <GlowTag label={task.category} category={task.category} />
-            <PlanetBadge planet={task.suggestedPlanet} size="sm" />
-          </View>
-        </View>
-
-        <Pressable onPress={handleDelete} style={styles.deleteBtn} hitSlop={8}>
-          <Ionicons name="trash-outline" size={16} color={COLORS.textDim} />
-        </Pressable>
-      </View>
-
-      {hasExtra && (
-        <View style={styles.extraSection}>
-          {task.description ? (
-            <Text style={[styles.description, task.completed && styles.descriptionDone]}>
-              {task.description}
-            </Text>
-          ) : null}
-          {task.dueDate ? (
-            <View style={styles.dueDateRow}>
-              <Ionicons name="calendar-outline" size={12} color={COLORS.gold} />
-              <Text style={styles.dueDateText}>{formatDueDate(task.dueDate)}</Text>
-            </View>
-          ) : null}
-        </View>
+      {priorityCfg && (
+        <View style={[styles.priorityBar, { backgroundColor: priorityCfg.color }]} />
       )}
+      <View style={styles.inner}>
+        <View style={styles.topRow}>
+          <Pressable style={styles.checkbox} onPress={handleToggle}>
+            <View style={[
+              styles.checkboxInner,
+              task.completed && styles.checkboxChecked,
+            ]}>
+              <Animated.View style={checkAnimStyle}>
+                {task.completed && (
+                  <Ionicons name="checkmark" size={13} color="#fff" />
+                )}
+              </Animated.View>
+            </View>
+          </Pressable>
+
+          <View style={styles.content}>
+            <Text style={[styles.title, task.completed && styles.titleDone]}>
+              {task.title}
+            </Text>
+            <View style={styles.meta}>
+              <GlowTag label={task.category} category={task.category} />
+              <PlanetBadge planet={task.suggestedPlanet} size="sm" />
+              {priorityCfg && (
+                <View style={[styles.priorityChip, { backgroundColor: priorityCfg.bg }]}>
+                  <Text style={[styles.priorityText, { color: priorityCfg.color }]}>
+                    {priorityCfg.label}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <Pressable onPress={handleDelete} style={styles.deleteBtn} hitSlop={8}>
+            <Ionicons name="trash-outline" size={16} color={COLORS.textDim} />
+          </Pressable>
+        </View>
+
+        {(task.description || task.dueDate || task.duration) && (
+          <View style={styles.extraSection}>
+            {task.description ? (
+              <Text style={[styles.description, task.completed && styles.descriptionDone]}>
+                {task.description}
+              </Text>
+            ) : null}
+            <View style={styles.extraMetaRow}>
+              {task.dueDate ? (
+                <View style={styles.metaPill}>
+                  <Ionicons name="calendar-outline" size={11} color={COLORS.gold} />
+                  <Text style={styles.metaPillText}>{formatDueDate(task.dueDate)}</Text>
+                </View>
+              ) : null}
+              {task.duration ? (
+                <View style={styles.metaPill}>
+                  <Ionicons name="time-outline" size={11} color={COLORS.accentLight} />
+                  <Text style={[styles.metaPillText, { color: COLORS.accentLight }]}>
+                    {task.duration}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+        )}
+      </View>
     </Animated.View>
   );
 }
@@ -113,8 +135,18 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    padding: 14,
     marginBottom: 10,
+    flexDirection: 'row',
+    overflow: 'hidden',
+  },
+  priorityBar: {
+    width: 3,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
+  },
+  inner: {
+    flex: 1,
+    padding: 14,
     gap: 10,
   },
   topRow: {
@@ -156,7 +188,18 @@ const styles = StyleSheet.create({
   meta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  priorityChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  priorityText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.3,
   },
   deleteBtn: {
     padding: 4,
@@ -175,13 +218,19 @@ const styles = StyleSheet.create({
   descriptionDone: {
     color: COLORS.textDim,
   },
-  dueDateRow: {
+  extraMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 10,
+    flexWrap: 'wrap',
   },
-  dueDateText: {
-    fontSize: 12,
+  metaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaPillText: {
+    fontSize: 11,
     fontFamily: 'Inter_500Medium',
     color: COLORS.gold,
   },

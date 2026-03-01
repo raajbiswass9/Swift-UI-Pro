@@ -19,7 +19,7 @@ import { BlurView } from 'expo-blur';
 import { CosmicBackground } from '@/components/CosmicBackground';
 import { TaskItem } from '@/components/TaskItem';
 import { useApp } from '@/context/AppContext';
-import { Task } from '@/services/mockApi';
+import { Task, TaskPriority, PRIORITY_CONFIG } from '@/services/mockApi';
 import { COLORS } from '@/constants/colors';
 import { PrimaryButton } from '@/components/PrimaryButton';
 
@@ -32,6 +32,99 @@ const CATEGORIES: { key: Task['category']; label: string }[] = [
   { key: 'health', label: 'Health' },
 ];
 
+const DURATIONS = ['15 min', '30 min', '45 min', '1 hr', '2 hr', '3 hr', '4 hr+'];
+
+const PRIORITIES: { key: TaskPriority; label: string; icon: string }[] = [
+  { key: 'high',   label: 'High',   icon: 'arrow-up-circle-outline' },
+  { key: 'medium', label: 'Medium', icon: 'remove-circle-outline' },
+  { key: 'low',    label: 'Low',    icon: 'arrow-down-circle-outline' },
+];
+
+function ChipRow<T extends string>({
+  label,
+  options,
+  selected,
+  onSelect,
+  getLabel,
+  getKey,
+  getColor,
+}: {
+  label: string;
+  options: T[];
+  selected: T | null;
+  onSelect: (v: T | null) => void;
+  getLabel: (v: T) => string;
+  getKey: (v: T) => string;
+  getColor?: (v: T) => { color: string; bg: string } | null;
+}) {
+  return (
+    <View style={chipStyles.group}>
+      <Text style={chipStyles.label}>{label}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={chipStyles.row}>
+          {options.map(opt => {
+            const active = selected === opt;
+            const coloring = getColor?.(opt);
+            return (
+              <Pressable
+                key={getKey(opt)}
+                style={[
+                  chipStyles.chip,
+                  active && (coloring
+                    ? [chipStyles.chipActive, { backgroundColor: coloring.bg, borderColor: coloring.color + '80' }]
+                    : chipStyles.chipActive),
+                ]}
+                onPress={() => {
+                  onSelect(active ? null : opt);
+                  Haptics.selectionAsync();
+                }}
+              >
+                <Text style={[
+                  chipStyles.chipText,
+                  active && (coloring
+                    ? { color: coloring.color }
+                    : chipStyles.chipTextActive),
+                ]}>
+                  {getLabel(opt)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const chipStyles = StyleSheet.create({
+  group: { gap: 8 },
+  label: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    color: COLORS.textSecondary,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  row: { flexDirection: 'row', gap: 8 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  chipActive: {
+    backgroundColor: COLORS.accent + '25',
+    borderColor: COLORS.accent,
+  },
+  chipText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: COLORS.textSecondary,
+  },
+  chipTextActive: { color: COLORS.accentLight },
+});
+
 function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { addTask } = useApp();
   const [title, setTitle] = useState('');
@@ -39,6 +132,8 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
   const [category, setCategory] = useState<Task['category']>('creative');
   const [dueDate, setDueDate] = useState('');
   const [dueDateError, setDueDateError] = useState('');
+  const [duration, setDuration] = useState<string | null>(null);
+  const [priority, setPriority] = useState<TaskPriority | null>(null);
   const insets = useSafeAreaInsets();
 
   const validateDate = (val: string): boolean => {
@@ -53,7 +148,7 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
   const handleDateChange = (val: string) => {
     setDueDate(val);
     if (val.trim() && !validateDate(val)) {
-      setDueDateError('Use YYYY-MM-DD format (e.g. 2025-06-15)');
+      setDueDateError('Use YYYY-MM-DD (e.g. 2025-06-15)');
     } else {
       setDueDateError('');
     }
@@ -62,22 +157,31 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
   const handleAdd = () => {
     if (!title.trim()) return;
     if (dueDate.trim() && !validateDate(dueDate)) return;
-    addTask(title.trim(), category, description, dueDate.trim() || undefined);
-    setTitle('');
-    setDescription('');
-    setCategory('creative');
-    setDueDate('');
-    setDueDateError('');
+    addTask(
+      title.trim(),
+      category,
+      description,
+      dueDate.trim() || undefined,
+      duration || undefined,
+      priority || undefined
+    );
+    resetForm();
     onClose();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
-  const handleClose = () => {
+  const resetForm = () => {
     setTitle('');
     setDescription('');
     setCategory('creative');
     setDueDate('');
     setDueDateError('');
+    setDuration(null);
+    setPriority(null);
+  };
+
+  const handleClose = () => {
+    resetForm();
     onClose();
   };
 
@@ -104,7 +208,6 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
             >
               <View style={styles.modalContent}>
                 <View style={styles.modalHandle} />
-
                 <View style={styles.modalHeader}>
                   <Text style={styles.modalTitle}>New Intention</Text>
                   <Pressable onPress={handleClose} hitSlop={10}>
@@ -126,50 +229,62 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>DESCRIPTION <Text style={styles.optionalLabel}>(optional)</Text></Text>
+                  <Text style={styles.fieldLabel}>
+                    NOTES <Text style={styles.optionalLabel}>(optional)</Text>
+                  </Text>
                   <TextInput
                     style={[styles.textInput, styles.textInputMultiline]}
-                    placeholder="Add details, notes, or context..."
+                    placeholder="Add details or context..."
                     placeholderTextColor={COLORS.textDim}
                     value={description}
                     onChangeText={setDescription}
                     multiline
                     numberOfLines={3}
                     textAlignVertical="top"
-                    returnKeyType="done"
                   />
                 </View>
 
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>CATEGORY</Text>
-                  <View style={styles.categoryRow}>
-                    {CATEGORIES.map(c => (
-                      <Pressable
-                        key={c.key}
-                        style={[
-                          styles.categoryChip,
-                          category === c.key && styles.categoryChipActive,
-                        ]}
-                        onPress={() => {
-                          setCategory(c.key);
-                          Haptics.selectionAsync();
-                        }}
-                      >
-                        <Text style={[
-                          styles.categoryChipText,
-                          category === c.key && styles.categoryChipTextActive,
-                        ]}>
-                          {c.label}
-                        </Text>
-                      </Pressable>
-                    ))}
+                <ChipRow
+                  label="Category"
+                  options={CATEGORIES.map(c => c.key)}
+                  selected={category}
+                  onSelect={v => v && setCategory(v)}
+                  getLabel={k => CATEGORIES.find(c => c.key === k)?.label ?? k}
+                  getKey={k => k}
+                />
+
+                <View style={styles.twoColRow}>
+                  <View style={styles.twoColItem}>
+                    <ChipRow
+                      label="Priority"
+                      options={PRIORITIES.map(p => p.key)}
+                      selected={priority}
+                      onSelect={v => setPriority(v)}
+                      getLabel={k => PRIORITIES.find(p => p.key === k)?.label ?? k}
+                      getKey={k => k}
+                      getColor={k => {
+                        const cfg = PRIORITY_CONFIG[k as TaskPriority];
+                        return cfg ? { color: cfg.color, bg: cfg.bg } : null;
+                      }}
+                    />
                   </View>
                 </View>
 
+                <ChipRow
+                  label="Duration"
+                  options={DURATIONS}
+                  selected={duration}
+                  onSelect={v => setDuration(v)}
+                  getLabel={d => d}
+                  getKey={d => d}
+                />
+
                 <View style={styles.fieldGroup}>
                   <View style={styles.dateLabelRow}>
-                    <Ionicons name="calendar-outline" size={14} color={COLORS.gold} />
-                    <Text style={styles.fieldLabel}>SCHEDULED DATE <Text style={styles.optionalLabel}>(optional)</Text></Text>
+                    <Ionicons name="calendar-outline" size={13} color={COLORS.gold} />
+                    <Text style={styles.fieldLabel}>
+                      DATE <Text style={styles.optionalLabel}>(optional)</Text>
+                    </Text>
                   </View>
                   <TextInput
                     style={[styles.textInput, dueDateError ? styles.textInputError : null]}
@@ -183,7 +298,7 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
                   {dueDateError ? (
                     <Text style={styles.errorText}>{dueDateError}</Text>
                   ) : (
-                    <Text style={styles.hintText}>Leave empty if no specific date is needed</Text>
+                    <Text style={styles.hintText}>Leave blank if no specific date needed</Text>
                   )}
                 </View>
 
@@ -225,7 +340,9 @@ export default function TasksScreen() {
         <Animated.View entering={FadeInDown.delay(0).springify()} style={styles.header}>
           <View>
             <Text style={styles.screenTitle}>Intentions</Text>
-            <Text style={styles.screenSubtitle}>{pendingCount} pending alignment{pendingCount !== 1 ? 's' : ''}</Text>
+            <Text style={styles.screenSubtitle}>
+              {pendingCount} pending alignment{pendingCount !== 1 ? 's' : ''}
+            </Text>
           </View>
           <Pressable
             style={styles.addBtn}
@@ -292,21 +409,14 @@ export default function TasksScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
+  container: { flex: 1, paddingHorizontal: 20 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 20,
   },
-  screenTitle: {
-    fontSize: 32,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.text,
-  },
+  screenTitle: { fontSize: 32, fontFamily: 'Inter_600SemiBold', color: COLORS.text },
   screenSubtitle: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
@@ -323,14 +433,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterScroll: {
-    marginBottom: 16,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 2,
-  },
+  filterScroll: { marginBottom: 16 },
+  filterRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   filterChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -343,23 +447,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accent + '20',
     borderColor: COLORS.accent + '60',
   },
-  filterText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: COLORS.textSecondary,
-  },
-  filterTextActive: {
-    color: COLORS.accentLight,
-  },
-  list: {
-    paddingTop: 4,
-  },
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 60,
-    gap: 12,
-  },
+  filterText: { fontSize: 13, fontFamily: 'Inter_500Medium', color: COLORS.textSecondary },
+  filterTextActive: { color: COLORS.accentLight },
+  list: { paddingTop: 4 },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 60, gap: 12 },
   emptyText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
@@ -382,10 +473,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.cardBorder,
     maxHeight: '92%',
   },
-  modalContent: {
-    padding: 24,
-    gap: 18,
-  },
+  modalContent: { padding: 24, gap: 18 },
   modalHandle: {
     width: 36,
     height: 4,
@@ -399,14 +487,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  modalTitle: {
-    fontSize: 22,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.text,
-  },
-  fieldGroup: {
-    gap: 8,
-  },
+  modalTitle: { fontSize: 22, fontFamily: 'Inter_600SemiBold', color: COLORS.text },
+  fieldGroup: { gap: 8 },
   fieldLabel: {
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
@@ -421,11 +503,7 @@ const styles = StyleSheet.create({
     textTransform: 'none',
     fontSize: 10,
   },
-  dateLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
+  dateLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   textInput: {
     backgroundColor: COLORS.card,
     borderRadius: 14,
@@ -437,50 +515,11 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: COLORS.text,
   },
-  textInputMultiline: {
-    minHeight: 80,
-    paddingTop: 13,
-  },
-  textInputError: {
-    borderColor: '#FF5E5E60',
-  },
-  hintText: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.textDim,
-    marginTop: -2,
-  },
-  errorText: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: '#FF5E5E',
-    marginTop: -2,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  categoryChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  categoryChipActive: {
-    backgroundColor: COLORS.accent + '25',
-    borderColor: COLORS.accent,
-  },
-  categoryChipText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: COLORS.textSecondary,
-  },
-  categoryChipTextActive: {
-    color: COLORS.accentLight,
-  },
-  addButton: {
-    marginTop: 4,
-  },
+  textInputMultiline: { minHeight: 76, paddingTop: 13 },
+  textInputError: { borderColor: '#FF5E5E60' },
+  hintText: { fontSize: 11, fontFamily: 'Inter_400Regular', color: COLORS.textDim },
+  errorText: { fontSize: 11, fontFamily: 'Inter_400Regular', color: '#FF5E5E' },
+  twoColRow: { flexDirection: 'row', gap: 12 },
+  twoColItem: { flex: 1 },
+  addButton: { marginTop: 4 },
 });

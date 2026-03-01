@@ -9,7 +9,7 @@ import {
   Modal,
   Pressable,
   TextInput,
-  KeyboardAvoidingView,
+  FlatList,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -26,19 +26,37 @@ import { useApp } from '@/context/AppContext';
 import { COLORS } from '@/constants/colors';
 
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
-
 const START_YEAR = 1940;
 const END_YEAR = new Date().getFullYear();
-const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) =>
-  String(START_YEAR + i)
-);
-
+const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => String(START_YEAR + i));
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const PERIODS = ['AM', 'PM'];
+
+const WORLD_CITIES = [
+  'Abu Dhabi', 'Amsterdam', 'Ankara', 'Athens', 'Atlanta',
+  'Auckland', 'Baghdad', 'Bangkok', 'Barcelona', 'Beijing',
+  'Beirut', 'Berlin', 'Bogotá', 'Brussels', 'Buenos Aires',
+  'Cairo', 'Calgary', 'Casablanca', 'Chennai', 'Chicago',
+  'Colombo', 'Copenhagen', 'Dallas', 'Delhi', 'Dhaka',
+  'Dubai', 'Dublin', 'Edinburgh', 'Frankfurt', 'Geneva',
+  'Hanoi', 'Helsinki', 'Hong Kong', 'Houston', 'Istanbul',
+  'Jakarta', 'Johannesburg', 'Kabul', 'Karachi', 'Kathmandu',
+  'Kiev', 'Kolkata', 'Kuala Lumpur', 'Kuwait City', 'Lagos',
+  'Lahore', 'Lima', 'Lisbon', 'London', 'Los Angeles',
+  'Luxembourg', 'Madrid', 'Manama', 'Manila', 'Melbourne',
+  'Mexico City', 'Miami', 'Milan', 'Minneapolis', 'Montreal',
+  'Moscow', 'Mumbai', 'Muscat', 'Nairobi', 'New York',
+  'Oslo', 'Ottawa', 'Paris', 'Perth', 'Prague',
+  'Riyadh', 'Rome', 'San Francisco', 'Santiago', 'São Paulo',
+  'Seattle', 'Seoul', 'Shanghai', 'Singapore', 'Sofia',
+  'Stockholm', 'Sydney', 'Taipei', 'Tehran', 'Tel Aviv',
+  'Tokyo', 'Toronto', 'Vancouver', 'Vienna', 'Warsaw',
+  'Washington DC', 'Zurich',
+].sort();
 
 function getDaysInMonth(monthIdx: number, yearIdx: number): string[] {
   const year = START_YEAR + yearIdx;
@@ -46,11 +64,11 @@ function getDaysInMonth(monthIdx: number, yearIdx: number): string[] {
   return Array.from({ length: count }, (_, i) => String(i + 1));
 }
 
-function parseBirthDate(dateStr: string) {
-  if (!dateStr) return { monthIdx: 0, dayIdx: 0, yearIdx: 50 };
-  const parts = dateStr.split('-');
-  if (parts.length !== 3) return { monthIdx: 0, dayIdx: 0, yearIdx: 50 };
-  const [y, m, d] = parts.map(Number);
+function parseBirthDate(s: string) {
+  if (!s) return { monthIdx: 0, dayIdx: 0, yearIdx: 50 };
+  const p = s.split('-');
+  if (p.length !== 3) return { monthIdx: 0, dayIdx: 0, yearIdx: 50 };
+  const [y, m, d] = p.map(Number);
   return {
     monthIdx: Math.max(0, Math.min(11, m - 1)),
     dayIdx: Math.max(0, d - 1),
@@ -58,19 +76,15 @@ function parseBirthDate(dateStr: string) {
   };
 }
 
-function formatBirthDate(monthIdx: number, dayIdx: number, yearIdx: number): string {
-  const year = START_YEAR + yearIdx;
-  const month = String(monthIdx + 1).padStart(2, '0');
-  const day = String(dayIdx + 1).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+function formatBirthDate(mi: number, di: number, yi: number): string {
+  return `${START_YEAR + yi}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`;
 }
 
-function parseBirthTime(timeStr: string) {
-  if (!timeStr) return { hourIdx: 7, minuteIdx: 0, periodIdx: 0 };
-  const parts = timeStr.split(':');
-  if (parts.length < 2) return { hourIdx: 7, minuteIdx: 0, periodIdx: 0 };
-  const h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
+function parseBirthTime(s: string) {
+  if (!s) return { hourIdx: 7, minuteIdx: 0, periodIdx: 0 };
+  const p = s.split(':');
+  if (p.length < 2) return { hourIdx: 7, minuteIdx: 0, periodIdx: 0 };
+  const h = parseInt(p[0], 10), m = parseInt(p[1], 10);
   const period = h >= 12 ? 1 : 0;
   const hour12 = h % 12 || 12;
   return {
@@ -80,15 +94,110 @@ function parseBirthTime(timeStr: string) {
   };
 }
 
-function formatBirthTime(hourIdx: number, minuteIdx: number, periodIdx: number): string {
-  const hour12 = hourIdx + 1;
-  let hour24: number;
-  if (periodIdx === 0) {
-    hour24 = hour12 === 12 ? 0 : hour12;
-  } else {
-    hour24 = hour12 === 12 ? 12 : hour12 + 12;
-  }
-  return `${String(hour24).padStart(2, '0')}:${String(minuteIdx).padStart(2, '0')}`;
+function formatBirthTime(hi: number, mi: number, pi: number): string {
+  const h12 = hi + 1;
+  const h24 = pi === 0 ? (h12 === 12 ? 0 : h12) : (h12 === 12 ? 12 : h12 + 12);
+  return `${String(h24).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+}
+
+function CityPickerModal({
+  visible,
+  current,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  current: string;
+  onSelect: (city: string) => void;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [query, setQuery] = useState('');
+
+  const filtered = query.trim()
+    ? WORLD_CITIES.filter(c => c.toLowerCase().includes(query.toLowerCase()))
+    : WORLD_CITIES;
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.modalOverlay} onPress={onClose}>
+        <Pressable
+          style={[styles.citySheet, { paddingBottom: insets.bottom + 16 }]}
+          onPress={() => {}}
+        >
+          {Platform.OS === 'ios' && (
+            <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+          )}
+          <View style={styles.cityContent}>
+            <View style={styles.modalHandle} />
+            <View style={styles.cityHeader}>
+              <Text style={styles.modalTitle}>Select City</Text>
+              <Pressable onPress={onClose} hitSlop={10}>
+                <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.searchBox}>
+              <Ionicons name="search-outline" size={16} color={COLORS.textDim} />
+              <TextInput
+                style={styles.searchInput}
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search cities..."
+                placeholderTextColor={COLORS.textDim}
+                autoFocus
+                returnKeyType="search"
+              />
+              {query.length > 0 && (
+                <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={16} color={COLORS.textDim} />
+                </Pressable>
+              )}
+            </View>
+
+            <FlatList
+              data={filtered}
+              keyExtractor={item => item}
+              style={styles.cityList}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const isSelected = item === current;
+                return (
+                  <Pressable
+                    style={[styles.cityRow, isSelected && styles.cityRowActive]}
+                    onPress={() => {
+                      onSelect(item);
+                      Haptics.selectionAsync();
+                      onClose();
+                    }}
+                  >
+                    <Ionicons
+                      name={isSelected ? 'location' : 'location-outline'}
+                      size={16}
+                      color={isSelected ? COLORS.accent : COLORS.textDim}
+                    />
+                    <Text style={[styles.cityName, isSelected && styles.cityNameActive]}>
+                      {item}
+                    </Text>
+                    {isSelected && (
+                      <Ionicons name="checkmark" size={16} color={COLORS.accent} />
+                    )}
+                  </Pressable>
+                );
+              }}
+              ItemSeparatorComponent={() => <View style={styles.citySeparator} />}
+              ListEmptyComponent={
+                <View style={styles.cityEmpty}>
+                  <Text style={styles.cityEmptyText}>No cities found</Text>
+                </View>
+              }
+            />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
 }
 
 function EditBirthInfoModal({
@@ -101,16 +210,17 @@ function EditBirthInfoModal({
   const { user, setUser } = useApp();
   const insets = useSafeAreaInsets();
 
-  const initialDate = parseBirthDate(user?.birthDate || '');
-  const initialTime = parseBirthTime(user?.birthTime || '');
+  const initDate = parseBirthDate(user?.birthDate || '');
+  const initTime = parseBirthTime(user?.birthTime || '');
 
-  const [monthIdx, setMonthIdx] = useState(initialDate.monthIdx);
-  const [dayIdx, setDayIdx] = useState(initialDate.dayIdx);
-  const [yearIdx, setYearIdx] = useState(initialDate.yearIdx);
-  const [hourIdx, setHourIdx] = useState(initialTime.hourIdx);
-  const [minuteIdx, setMinuteIdx] = useState(initialTime.minuteIdx);
-  const [periodIdx, setPeriodIdx] = useState(initialTime.periodIdx);
+  const [monthIdx, setMonthIdx] = useState(initDate.monthIdx);
+  const [dayIdx, setDayIdx] = useState(initDate.dayIdx);
+  const [yearIdx, setYearIdx] = useState(initDate.yearIdx);
+  const [hourIdx, setHourIdx] = useState(initTime.hourIdx);
+  const [minuteIdx, setMinuteIdx] = useState(initTime.minuteIdx);
+  const [periodIdx, setPeriodIdx] = useState(initTime.periodIdx);
   const [location, setLocation] = useState(user?.location || '');
+  const [showCityPicker, setShowCityPicker] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const days = getDaysInMonth(monthIdx, yearIdx);
@@ -118,17 +228,13 @@ function EditBirthInfoModal({
   const handleMonthChange = useCallback((idx: number) => {
     setMonthIdx(idx);
     const newDays = getDaysInMonth(idx, yearIdx);
-    if (dayIdx >= newDays.length) {
-      setDayIdx(newDays.length - 1);
-    }
+    if (dayIdx >= newDays.length) setDayIdx(newDays.length - 1);
   }, [yearIdx, dayIdx]);
 
   const handleYearChange = useCallback((idx: number) => {
     setYearIdx(idx);
     const newDays = getDaysInMonth(monthIdx, idx);
-    if (dayIdx >= newDays.length) {
-      setDayIdx(newDays.length - 1);
-    }
+    if (dayIdx >= newDays.length) setDayIdx(newDays.length - 1);
   }, [monthIdx, dayIdx]);
 
   const handleShow = () => {
@@ -149,7 +255,7 @@ function EditBirthInfoModal({
       name: user?.name || 'Seeker',
       birthDate: formatBirthDate(monthIdx, dayIdx, yearIdx),
       birthTime: formatBirthTime(hourIdx, minuteIdx, periodIdx),
-      location: location.trim(),
+      location,
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSaving(false);
@@ -157,152 +263,146 @@ function EditBirthInfoModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      onShow={handleShow}
-    >
-      <Pressable style={styles.modalOverlay} onPress={onClose}>
-        <Pressable
-          style={[styles.modalSheet, { paddingBottom: insets.bottom + 20 }]}
-          onPress={() => {}}
-        >
-          {Platform.OS === 'ios' && (
-            <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-          )}
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            bounces={false}
-            keyboardShouldPersistTaps="handled"
+    <>
+      <Modal
+        visible={visible}
+        transparent
+        animationType="slide"
+        onRequestClose={onClose}
+        onShow={handleShow}
+      >
+        <Pressable style={styles.modalOverlay} onPress={onClose}>
+          <Pressable
+            style={[styles.editSheet, { paddingBottom: insets.bottom + 20 }]}
+            onPress={() => {}}
           >
-            <View style={styles.modalContent}>
-              <View style={styles.modalHandle} />
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Edit Birth Info</Text>
-                <Pressable onPress={onClose} hitSlop={10}>
-                  <Ionicons name="close" size={22} color={COLORS.textSecondary} />
-                </Pressable>
-              </View>
+            {Platform.OS === 'ios' && (
+              <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+            )}
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <View style={styles.editContent}>
+                <View style={styles.modalHandle} />
+                <View style={styles.editHeader}>
+                  <Text style={styles.modalTitle}>Edit Birth Info</Text>
+                  <Pressable onPress={onClose} hitSlop={10}>
+                    <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+                  </Pressable>
+                </View>
 
-              <View style={styles.pickerSection}>
-                <View style={styles.pickerLabelRow}>
-                  <View style={styles.pickerLabelIcon}>
+                <View style={styles.pickerBlock}>
+                  <View style={styles.pickerBlockLabel}>
                     <Ionicons name="calendar-outline" size={14} color={COLORS.accent} />
+                    <Text style={styles.pickerBlockTitle}>BIRTH DATE</Text>
                   </View>
-                  <Text style={styles.pickerLabel}>BIRTH DATE</Text>
-                </View>
-
-                <View style={styles.pickerRow}>
-                  <View style={styles.pickerColLabels}>
-                    <Text style={styles.colLabel}>Month</Text>
-                    <Text style={styles.colLabel}>Day</Text>
-                    <Text style={styles.colLabel}>Year</Text>
-                  </View>
-                  <View style={styles.pickerWheels}>
-                    <WheelPicker
-                      flex={3}
-                      items={MONTHS}
-                      selectedIndex={monthIdx}
-                      onSelect={handleMonthChange}
-                    />
-                    <View style={styles.pickerDivider} />
-                    <WheelPicker
-                      key={`day-${monthIdx}-${yearIdx}`}
-                      flex={2}
-                      items={days}
-                      selectedIndex={Math.min(dayIdx, days.length - 1)}
-                      onSelect={setDayIdx}
-                    />
-                    <View style={styles.pickerDivider} />
-                    <WheelPicker
-                      flex={2}
-                      items={YEARS}
-                      selectedIndex={yearIdx}
-                      onSelect={handleYearChange}
-                    />
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.sectionDivider} />
-
-              <View style={styles.pickerSection}>
-                <View style={styles.pickerLabelRow}>
-                  <View style={styles.pickerLabelIcon}>
-                    <Ionicons name="time-outline" size={14} color={COLORS.accent} />
-                  </View>
-                  <Text style={styles.pickerLabel}>BIRTH TIME</Text>
-                </View>
-
-                <View style={styles.pickerRow}>
-                  <View style={styles.pickerColLabels}>
-                    <Text style={styles.colLabel}>Hour</Text>
-                    <Text style={styles.colLabel}>Min</Text>
-                    <Text style={styles.colLabel}>AM/PM</Text>
-                  </View>
-                  <View style={styles.pickerWheels}>
-                    <WheelPicker
-                      flex={2}
-                      items={HOURS_12}
-                      selectedIndex={hourIdx}
-                      onSelect={setHourIdx}
-                    />
-                    <View style={styles.pickerDivider} />
-                    <WheelPicker
-                      flex={2}
-                      items={MINUTES}
-                      selectedIndex={minuteIdx}
-                      onSelect={setMinuteIdx}
-                    />
-                    <View style={styles.pickerDivider} />
-                    <WheelPicker
-                      flex={2}
-                      items={PERIODS}
-                      selectedIndex={periodIdx}
-                      onSelect={setPeriodIdx}
-                    />
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.sectionDivider} />
-
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              >
-                <View style={styles.locationField}>
-                  <View style={styles.pickerLabelRow}>
-                    <View style={styles.pickerLabelIcon}>
-                      <Ionicons name="location-outline" size={14} color={COLORS.accent} />
+                  <View style={styles.pickerCard}>
+                    <View style={styles.pickerHeaders}>
+                      <Text style={[styles.pickerColHeader, { flex: 3 }]}>Month</Text>
+                      <Text style={[styles.pickerColHeader, { flex: 2 }]}>Day</Text>
+                      <Text style={[styles.pickerColHeader, { flex: 2 }]}>Year</Text>
                     </View>
-                    <Text style={styles.pickerLabel}>LOCATION</Text>
+                    <View style={styles.pickerWheelRow}>
+                      <WheelPicker
+                        flex={3}
+                        items={MONTHS}
+                        selectedIndex={monthIdx}
+                        onSelect={handleMonthChange}
+                      />
+                      <View style={styles.wheelDivider} />
+                      <WheelPicker
+                        key={`d-${monthIdx}-${yearIdx}`}
+                        flex={2}
+                        items={days}
+                        selectedIndex={Math.min(dayIdx, days.length - 1)}
+                        onSelect={setDayIdx}
+                      />
+                      <View style={styles.wheelDivider} />
+                      <WheelPicker
+                        flex={2}
+                        items={YEARS}
+                        selectedIndex={yearIdx}
+                        onSelect={handleYearChange}
+                      />
+                    </View>
                   </View>
-                  <TextInput
-                    style={styles.locationInput}
-                    value={location}
-                    onChangeText={setLocation}
-                    placeholder="City, Country (e.g. London, UK)"
-                    placeholderTextColor={COLORS.textDim}
-                    returnKeyType="done"
-                    onSubmitEditing={handleSave}
-                  />
                 </View>
-              </KeyboardAvoidingView>
 
-              <PrimaryButton
-                onPress={handleSave}
-                label="Save Changes"
-                loading={saving}
-                style={styles.saveButton}
-              />
-            </View>
-          </ScrollView>
+                <View style={styles.pickerBlock}>
+                  <View style={styles.pickerBlockLabel}>
+                    <Ionicons name="time-outline" size={14} color={COLORS.accent} />
+                    <Text style={styles.pickerBlockTitle}>BIRTH TIME</Text>
+                  </View>
+                  <View style={styles.pickerCard}>
+                    <View style={styles.pickerHeaders}>
+                      <Text style={[styles.pickerColHeader, { flex: 2 }]}>Hour</Text>
+                      <Text style={[styles.pickerColHeader, { flex: 2 }]}>Min</Text>
+                      <Text style={[styles.pickerColHeader, { flex: 2 }]}>Period</Text>
+                    </View>
+                    <View style={styles.pickerWheelRow}>
+                      <WheelPicker
+                        flex={2}
+                        items={HOURS_12}
+                        selectedIndex={hourIdx}
+                        onSelect={setHourIdx}
+                      />
+                      <View style={styles.wheelDivider} />
+                      <WheelPicker
+                        flex={2}
+                        items={MINUTES}
+                        selectedIndex={minuteIdx}
+                        onSelect={setMinuteIdx}
+                      />
+                      <View style={styles.wheelDivider} />
+                      <WheelPicker
+                        flex={2}
+                        items={PERIODS}
+                        selectedIndex={periodIdx}
+                        onSelect={setPeriodIdx}
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.locationBlock}>
+                  <View style={styles.pickerBlockLabel}>
+                    <Ionicons name="location-outline" size={14} color={COLORS.accent} />
+                    <Text style={styles.pickerBlockTitle}>LOCATION</Text>
+                  </View>
+                  <Pressable
+                    style={styles.citySelectBtn}
+                    onPress={() => {
+                      setShowCityPicker(true);
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <Ionicons name="globe-outline" size={18} color={COLORS.accent} />
+                    <Text style={[
+                      styles.citySelectText,
+                      !location && styles.citySelectPlaceholder,
+                    ]}>
+                      {location || 'Select your city'}
+                    </Text>
+                    <Ionicons name="chevron-down" size={16} color={COLORS.textDim} />
+                  </Pressable>
+                </View>
+
+                <PrimaryButton
+                  onPress={handleSave}
+                  label="Save Changes"
+                  loading={saving}
+                />
+              </View>
+            </ScrollView>
+          </Pressable>
         </Pressable>
-      </Pressable>
-    </Modal>
+      </Modal>
+
+      <CityPickerModal
+        visible={showCityPicker}
+        current={location}
+        onSelect={setLocation}
+        onClose={() => setShowCityPicker(false)}
+      />
+    </>
   );
 }
 
@@ -337,29 +437,25 @@ export default function ProfileScreen() {
   const completedCount = tasks.filter(t => t.completed).length;
   const totalCount = tasks.length;
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return '—';
-    const parts = dateStr.split('-');
-    if (parts.length !== 3) return dateStr;
-    const [year, month, day] = parts;
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
+  const formatDate = (s: string) => {
+    if (!s) return '—';
+    const p = s.split('-');
+    if (p.length !== 3) return s;
+    const [year, month, day] = p;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const m = parseInt(month, 10);
-    if (m < 1 || m > 12) return dateStr;
+    if (m < 1 || m > 12) return s;
     return `${months[m - 1]} ${parseInt(day, 10)}, ${year}`;
   };
 
-  const formatTime = (timeStr: string) => {
-    if (!timeStr) return '—';
-    const parts = timeStr.split(':');
-    if (parts.length < 2) return timeStr;
-    const h = parseInt(parts[0], 10);
-    const m = parts[1];
+  const formatTime = (s: string) => {
+    if (!s) return '—';
+    const p = s.split(':');
+    if (p.length < 2) return s;
+    const h = parseInt(p[0], 10);
     const period = h >= 12 ? 'PM' : 'AM';
-    const hour12 = h % 12 || 12;
-    return `${hour12}:${m} ${period}`;
+    const h12 = h % 12 || 12;
+    return `${h12}:${p[1]} ${period}`;
   };
 
   return (
@@ -490,279 +586,162 @@ export default function ProfileScreen() {
   );
 }
 
+const MODAL_BG = Platform.OS !== 'ios' ? COLORS.backgroundMid : 'transparent';
+
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20 },
   header: { marginBottom: 24 },
-  screenTitle: {
-    fontSize: 32,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.text,
-  },
+  screenTitle: { fontSize: 32, fontFamily: 'Inter_600SemiBold', color: COLORS.text },
   screenSubtitle: {
-    fontSize: 13,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.textSecondary,
-    marginTop: 3,
+    fontSize: 13, fontFamily: 'Inter_400Regular',
+    color: COLORS.textSecondary, marginTop: 3,
   },
-  avatarSection: {
-    alignItems: 'center',
-    marginBottom: 24,
-    gap: 8,
-  },
+  avatarSection: { alignItems: 'center', marginBottom: 24, gap: 8 },
   avatarRing: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 2,
-    borderColor: COLORS.accent + '40',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: COLORS.accent,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 10,
+    width: 96, height: 96, borderRadius: 48,
+    borderWidth: 2, borderColor: COLORS.accent + '40',
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: COLORS.accent, shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4, shadowRadius: 20, elevation: 10,
   },
   avatar: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    backgroundColor: COLORS.card,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 86, height: 86, borderRadius: 43,
+    backgroundColor: COLORS.card, alignItems: 'center', justifyContent: 'center',
   },
-  displayName: {
-    fontSize: 22,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.text,
-  },
-  displayLocation: {
-    fontSize: 13,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.textSecondary,
-  },
+  displayName: { fontSize: 22, fontFamily: 'Inter_600SemiBold', color: COLORS.text },
+  displayLocation: { fontSize: 13, fontFamily: 'Inter_400Regular', color: COLORS.textSecondary },
   statsRow: { flexDirection: 'row', gap: 10, marginBottom: 28 },
   statCard: {
-    flex: 1,
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    paddingVertical: 16,
-    alignItems: 'center',
-    gap: 4,
+    flex: 1, backgroundColor: COLORS.card, borderRadius: 16,
+    borderWidth: 1, borderColor: COLORS.cardBorder,
+    paddingVertical: 16, alignItems: 'center', gap: 4,
   },
   statCardMiddle: { borderColor: COLORS.success + '30' },
-  statNumber: {
-    fontSize: 26,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.text,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontFamily: 'Inter_500Medium',
-    color: COLORS.textDim,
-    letterSpacing: 0.3,
-  },
+  statNumber: { fontSize: 26, fontFamily: 'Inter_600SemiBold', color: COLORS.text },
+  statLabel: { fontSize: 11, fontFamily: 'Inter_500Medium', color: COLORS.textDim, letterSpacing: 0.3 },
   section: { marginBottom: 16 },
   sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginBottom: 12,
   },
   editBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: COLORS.accent + '18',
-    borderWidth: 1,
-    borderColor: COLORS.accent + '35',
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12,
+    backgroundColor: COLORS.accent + '18', borderWidth: 1, borderColor: COLORS.accent + '35',
   },
-  editBtnText: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.accentLight,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 6,
-  },
+  editBtnText: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: COLORS.accentLight },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   infoIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.accentGlow,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: COLORS.accentGlow, alignItems: 'center', justifyContent: 'center',
   },
   infoContent: { flex: 1, gap: 2 },
   infoLabel: {
-    fontSize: 11,
-    fontFamily: 'Inter_500Medium',
-    color: COLORS.textDim,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: 11, fontFamily: 'Inter_500Medium', color: COLORS.textDim,
+    letterSpacing: 0.5, textTransform: 'uppercase',
   },
-  infoValue: {
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
-    color: COLORS.text,
-  },
-  rowDivider: {
-    height: 1,
-    backgroundColor: COLORS.separator,
-    marginVertical: 8,
-  },
+  infoValue: { fontSize: 15, fontFamily: 'Inter_500Medium', color: COLORS.text },
+  rowDivider: { height: 1, backgroundColor: COLORS.separator, marginVertical: 8 },
   settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', gap: 12,
   },
-  settingLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
+  settingLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   settingTextGroup: { flex: 1 },
   settingIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.accentGlow,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: COLORS.accentGlow, alignItems: 'center', justifyContent: 'center',
   },
-  settingLabel: {
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
-    color: COLORS.text,
-  },
-  settingDescription: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.textDim,
-    marginTop: 1,
-  },
-  versionText: {
-    fontSize: 13,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.textDim,
-  },
+  settingLabel: { fontSize: 15, fontFamily: 'Inter_500Medium', color: COLORS.text },
+  settingDescription: { fontSize: 12, fontFamily: 'Inter_400Regular', color: COLORS.textDim, marginTop: 1 },
+  versionText: { fontSize: 13, fontFamily: 'Inter_400Regular', color: COLORS.textDim },
+
   modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: 'hidden',
-    backgroundColor: Platform.OS !== 'ios' ? COLORS.backgroundMid : 'transparent',
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: COLORS.cardBorder,
-    maxHeight: '92%',
-  },
-  modalContent: {
-    padding: 24,
-    gap: 20,
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end',
   },
   modalHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: COLORS.textDim,
-    alignSelf: 'center',
-    marginBottom: 4,
+    width: 36, height: 4, borderRadius: 2,
+    backgroundColor: COLORS.textDim, alignSelf: 'center', marginBottom: 4,
   },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  modalTitle: { fontSize: 22, fontFamily: 'Inter_600SemiBold', color: COLORS.text },
+
+  editSheet: {
+    borderTopLeftRadius: 28, borderTopRightRadius: 28,
+    overflow: 'hidden', backgroundColor: MODAL_BG,
+    borderWidth: 1, borderBottomWidth: 0, borderColor: COLORS.cardBorder,
+    maxHeight: '90%',
   },
-  modalTitle: {
-    fontSize: 22,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.text,
+  editContent: { padding: 24, gap: 20 },
+  editHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  pickerSection: { gap: 12 },
-  pickerLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
+
+  pickerBlock: { gap: 10 },
+  pickerBlockLabel: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  pickerBlockTitle: {
+    fontSize: 11, fontFamily: 'Inter_600SemiBold',
+    color: COLORS.textSecondary, letterSpacing: 1.2, textTransform: 'uppercase',
   },
-  pickerLabelIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: COLORS.accentGlow,
-    alignItems: 'center',
-    justifyContent: 'center',
+  pickerCard: {
+    backgroundColor: COLORS.card, borderRadius: 16,
+    borderWidth: 1, borderColor: COLORS.cardBorder,
+    overflow: 'hidden', paddingHorizontal: 10, paddingBottom: 8,
   },
-  pickerLabel: {
-    fontSize: 11,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.textSecondary,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
+  pickerHeaders: {
+    flexDirection: 'row', paddingTop: 10, paddingBottom: 4, paddingHorizontal: 4,
   },
-  pickerRow: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    overflow: 'hidden',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+  pickerColHeader: {
+    textAlign: 'center', fontSize: 10, fontFamily: 'Inter_500Medium',
+    color: COLORS.textDim, letterSpacing: 0.6, textTransform: 'uppercase',
   },
-  pickerColLabels: {
-    flexDirection: 'row',
-    paddingHorizontal: 4,
-    marginBottom: 4,
+  pickerWheelRow: {
+    flexDirection: 'row', alignItems: 'center', height: PICKER_HEIGHT,
   },
-  colLabel: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 10,
-    fontFamily: 'Inter_500Medium',
-    color: COLORS.textDim,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+  wheelDivider: {
+    width: StyleSheet.hairlineWidth, height: '55%', backgroundColor: COLORS.separator,
   },
-  pickerWheels: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: PICKER_HEIGHT,
+
+  locationBlock: { gap: 10 },
+  citySelectBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: COLORS.card, borderRadius: 14,
+    borderWidth: 1, borderColor: COLORS.cardBorder,
+    paddingHorizontal: 16, paddingVertical: 14,
   },
-  pickerDivider: {
-    width: 1,
-    height: '60%',
-    backgroundColor: COLORS.separator,
-    marginHorizontal: 2,
+  citySelectText: {
+    flex: 1, fontSize: 15, fontFamily: 'Inter_500Medium', color: COLORS.text,
   },
-  sectionDivider: {
-    height: 1,
-    backgroundColor: COLORS.separator,
+  citySelectPlaceholder: { color: COLORS.textDim, fontFamily: 'Inter_400Regular' },
+
+  citySheet: {
+    borderTopLeftRadius: 28, borderTopRightRadius: 28,
+    overflow: 'hidden', backgroundColor: MODAL_BG,
+    borderWidth: 1, borderBottomWidth: 0, borderColor: COLORS.cardBorder,
+    maxHeight: '85%',
   },
-  locationField: { gap: 10 },
-  locationInput: {
-    backgroundColor: 'rgba(15,26,61,0.6)',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    fontSize: 15,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.text,
+  cityContent: { flex: 1, padding: 20, gap: 14 },
+  cityHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  saveButton: {},
+  searchBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: COLORS.card, borderRadius: 12,
+    borderWidth: 1, borderColor: COLORS.cardBorder,
+    paddingHorizontal: 14, paddingVertical: 10,
+  },
+  searchInput: {
+    flex: 1, fontSize: 15, fontFamily: 'Inter_400Regular',
+    color: COLORS.text, padding: 0,
+  },
+  cityList: { flex: 1 },
+  cityRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingVertical: 13, paddingHorizontal: 4,
+  },
+  cityRowActive: { opacity: 1 },
+  cityName: { flex: 1, fontSize: 15, fontFamily: 'Inter_400Regular', color: COLORS.text },
+  cityNameActive: { fontFamily: 'Inter_600SemiBold', color: COLORS.accentLight },
+  citySeparator: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.separator },
+  cityEmpty: { alignItems: 'center', paddingTop: 32 },
+  cityEmptyText: { fontSize: 14, fontFamily: 'Inter_400Regular', color: COLORS.textDim },
 });
