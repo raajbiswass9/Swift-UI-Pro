@@ -14,12 +14,55 @@ import { getPlanetaryHours, PlanetaryHour } from '@/services/mockApi';
 import { COLORS } from '@/constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 
+function parseFormattedTime(timeStr: string): number {
+  const match = timeStr.match(/^(\d+):(\d+)\s*(AM|PM)$/i);
+  if (!match) return 0;
+  let hours = parseInt(match[1]);
+  const mins = parseInt(match[2]);
+  const period = match[3].toUpperCase();
+  if (period === 'PM' && hours !== 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + mins;
+}
+
 function getCurrentHourIndex(hours: PlanetaryHour[]): number {
   const now = new Date();
-  const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const idx = hours.findIndex(h => currentTime >= h.start && currentTime < h.end);
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const idx = hours.findIndex(h => {
+    const start = parseFormattedTime(h.start);
+    let end = parseFormattedTime(h.end);
+    if (end <= start) end += 24 * 60;
+    const adjusted = end < start ? currentMinutes + 24 * 60 : currentMinutes;
+    return adjusted >= start && adjusted < end;
+  });
   return idx >= 0 ? idx : 0;
 }
+
+function CategoryChip({ label }: { label: string }) {
+  return (
+    <View style={chipStyles.chip}>
+      <Text style={chipStyles.label}>{label}</Text>
+    </View>
+  );
+}
+
+const chipStyles = StyleSheet.create({
+  chip: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 10,
+    backgroundColor: 'rgba(123, 111, 240, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(123, 111, 240, 0.3)',
+  },
+  label: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    color: COLORS.accentLight,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+});
 
 function PlanetaryHourItem({ item, isActive, index }: { item: PlanetaryHour; isActive: boolean; index: number }) {
   const planetColors = COLORS.planets[item.planet as keyof typeof COLORS.planets] || {
@@ -54,7 +97,11 @@ function PlanetaryHourItem({ item, isActive, index }: { item: PlanetaryHour; isA
             </View>
           )}
         </View>
-        <Text style={styles.hourMeaning}>{item.meaning}</Text>
+        <View style={styles.categoryRow}>
+          {item.suggestedCategories.map(cat => (
+            <CategoryChip key={cat} label={cat} />
+          ))}
+        </View>
       </View>
     </Animated.View>
   );
@@ -125,6 +172,11 @@ export default function PlanetaryScreen() {
                       {currentHour.planet} Hour
                     </Text>
                     <Text style={styles.currentTime}>{currentHour.start} – {currentHour.end}</Text>
+                    <View style={styles.currentCategoryRow}>
+                      {currentHour.suggestedCategories.map(cat => (
+                        <CategoryChip key={cat} label={cat} />
+                      ))}
+                    </View>
                     <Text style={styles.currentMeaning}>{currentHour.meaning}</Text>
                   </View>
                 </View>
@@ -184,7 +236,7 @@ const styles = StyleSheet.create({
   },
   currentInfo: {
     flex: 1,
-    gap: 3,
+    gap: 5,
   },
   currentLabel: {
     fontSize: 11,
@@ -203,12 +255,18 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     color: COLORS.textSecondary,
   },
+  currentCategoryRow: {
+    flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
+    marginTop: 2,
+  },
   currentMeaning: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: COLORS.textDim,
-    lineHeight: 19,
-    marginTop: 4,
+    lineHeight: 18,
+    marginTop: 2,
   },
   allHoursLabel: {
     fontSize: 11,
@@ -233,7 +291,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   timeCol: {
-    width: 42,
+    width: 52,
     alignItems: 'center',
     gap: 3,
   },
@@ -241,7 +299,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: 'Inter_500Medium',
     color: COLORS.textDim,
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   timeLine: {
     width: 1,
@@ -250,7 +308,7 @@ const styles = StyleSheet.create({
   },
   hourContent: {
     flex: 1,
-    gap: 4,
+    gap: 6,
   },
   hourHeader: {
     flexDirection: 'row',
@@ -284,11 +342,10 @@ const styles = StyleSheet.create({
     color: COLORS.success,
     letterSpacing: 0.5,
   },
-  hourMeaning: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.textDim,
-    lineHeight: 18,
+  categoryRow: {
+    flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
   },
   loadingState: {
     alignItems: 'center',

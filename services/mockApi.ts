@@ -30,6 +30,7 @@ export interface PlanetaryHour {
   end: string;
   planet: string;
   meaning: string;
+  suggestedCategories: string[];
 }
 
 export interface DailyEnergy {
@@ -91,9 +92,45 @@ export async function getTasks(): Promise<Task[]> {
   return items.map(transformApiTask);
 }
 
+const PLANET_MEANINGS: Record<string, string> = {
+  JUPITER: 'Expansion, abundance, and financial growth',
+  MARS: 'Energy, action, and physical vitality',
+  SUN: 'Leadership, visibility, and new beginnings',
+  VENUS: 'Love, beauty, and creative pursuits',
+  MERCURY: 'Communication, contracts, and quick decisions',
+  MOON: 'Intuition, emotions, and inner reflection',
+  SATURN: 'Discipline, structure, and long-term planning',
+};
+
+function formatHourTime(isoString: string): string {
+  const date = new Date(isoString);
+  const h = date.getHours();
+  const m = date.getMinutes();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hour = h % 12 || 12;
+  const min = m.toString().padStart(2, '0');
+  return `${hour}:${min} ${ampm}`;
+}
+
+function transformApiPlanetaryHour(raw: any): PlanetaryHour {
+  const planet = capitalizeHora(raw.planet ?? '');
+  const categories: string[] = (raw.suggestedCategories ?? []).map(
+    (c: string) => c.charAt(0).toUpperCase() + c.slice(1).toLowerCase()
+  );
+  return {
+    start: formatHourTime(raw.startTime),
+    end: formatHourTime(raw.endTime),
+    planet,
+    meaning: PLANET_MEANINGS[raw.planet] ?? categories.join(', '),
+    suggestedCategories: categories,
+  };
+}
+
 export async function getPlanetaryHours(): Promise<PlanetaryHour[]> {
   await delay(300);
-  return planetaryHoursJson as PlanetaryHour[];
+  const raw = planetaryHoursJson as any;
+  const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
+  return items.map(transformApiPlanetaryHour);
 }
 
 export async function getDailyEnergy(): Promise<DailyEnergy> {
