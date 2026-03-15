@@ -24,6 +24,53 @@ import { COLORS } from '@/constants/colors';
 import { PrimaryButton } from '@/components/PrimaryButton';
 
 type Filter = 'all' | 'pending' | 'completed';
+type SortOption = 'default' | 'time' | 'priority' | 'date';
+
+const SORT_OPTIONS: { key: SortOption; label: string; icon: string }[] = [
+  { key: 'default',  label: 'Default',  icon: 'swap-vertical-outline' },
+  { key: 'time',     label: 'Time',     icon: 'alarm-outline' },
+  { key: 'priority', label: 'Priority', icon: 'arrow-up-circle-outline' },
+  { key: 'date',     label: 'Date',     icon: 'calendar-outline' },
+];
+
+const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
+function parseTimeMinutes(t: string): number {
+  const m = t.match(/^(\d+):(\d+)\s*(AM|PM)$/i);
+  if (!m) return Infinity;
+  let h = parseInt(m[1]);
+  const min = parseInt(m[2]);
+  const period = m[3].toUpperCase();
+  if (period === 'PM' && h !== 12) h += 12;
+  if (period === 'AM' && h === 12) h = 0;
+  return h * 60 + min;
+}
+
+function sortTasks(list: Task[], sort: SortOption): Task[] {
+  if (sort === 'default') return list;
+  const out = [...list];
+  if (sort === 'time') {
+    out.sort((a, b) => {
+      const aT = a.suggestedTimes.length ? parseTimeMinutes(a.suggestedTimes[0]) : Infinity;
+      const bT = b.suggestedTimes.length ? parseTimeMinutes(b.suggestedTimes[0]) : Infinity;
+      return aT - bT;
+    });
+  } else if (sort === 'priority') {
+    out.sort((a, b) => {
+      const aR = a.priority != null ? (PRIORITY_RANK[a.priority] ?? 3) : 3;
+      const bR = b.priority != null ? (PRIORITY_RANK[b.priority] ?? 3) : 3;
+      return aR - bR;
+    });
+  } else if (sort === 'date') {
+    out.sort((a, b) => {
+      if (!a.dueDate && !b.dueDate) return 0;
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+      return a.dueDate.localeCompare(b.dueDate);
+    });
+  }
+  return out;
+}
 
 const CATEGORIES: { key: Task['category']; label: string }[] = [
   { key: 'creative', label: 'Creative' },
@@ -324,6 +371,7 @@ export default function TasksScreen() {
   const { tasks, toggleTask, deleteTask } = useApp();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>('all');
+  const [sort, setSort] = useState<SortOption>('default');
   const [showAdd, setShowAdd] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -334,6 +382,8 @@ export default function TasksScreen() {
     if (filter === 'completed') return t.completed;
     return true;
   });
+
+  const displayed = sortTasks(filtered, sort);
 
   const pendingCount = tasks.filter(t => !t.completed).length;
 
@@ -382,8 +432,34 @@ export default function TasksScreen() {
           </ScrollView>
         </Animated.View>
 
+        <Animated.View entering={FadeInDown.delay(120).springify()} style={styles.sortRow}>
+          <Ionicons name="funnel-outline" size={12} color={COLORS.textDim} />
+          {SORT_OPTIONS.map(opt => {
+            const active = sort === opt.key;
+            return (
+              <Pressable
+                key={opt.key}
+                style={[styles.sortChip, active && styles.sortChipActive]}
+                onPress={() => {
+                  setSort(opt.key);
+                  Haptics.selectionAsync();
+                }}
+              >
+                <Ionicons
+                  name={opt.icon as any}
+                  size={11}
+                  color={active ? COLORS.accentLight : COLORS.textDim}
+                />
+                <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </Animated.View>
+
         <FlatList
-          data={filtered}
+          data={displayed}
           keyExtractor={item => item.id}
           renderItem={({ item, index }) => (
             <Animated.View entering={FadeInDown.delay(index * 40).springify()}>
@@ -452,6 +528,36 @@ const styles = StyleSheet.create({
   },
   filterText: { fontSize: 13, fontFamily: 'Inter_500Medium', color: COLORS.textSecondary },
   filterTextActive: { color: COLORS.accentLight },
+  sortRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 14,
+  },
+  sortChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: 'transparent',
+  },
+  sortChipActive: {
+    backgroundColor: COLORS.accent + '18',
+    borderColor: COLORS.accentLight + '60',
+  },
+  sortChipText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+    color: COLORS.textDim,
+  },
+  sortChipTextActive: {
+    color: COLORS.accentLight,
+    fontFamily: 'Inter_600SemiBold',
+  },
   list: { paddingTop: 4 },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 60, gap: 12 },
   emptyText: {
