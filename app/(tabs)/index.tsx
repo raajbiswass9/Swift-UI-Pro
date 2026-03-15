@@ -19,10 +19,12 @@ import {
   getPlanetaryHours,
   DailyEnergy,
   PlanetaryHour,
+  Task,
+  PRIORITY_CONFIG,
+  TaskPriority,
 } from '@/services/mockApi';
 import { COLORS } from '@/constants/colors';
 import { Ionicons } from '@expo/vector-icons';
-import { Task } from '@/services/mockApi';
 
 function timeStrToMinutes(timeStr: string): number {
   const [h, m] = timeStr.split(':').map(Number);
@@ -57,26 +59,26 @@ function getTodayString(): string {
   return `${y}-${m}-${d}`;
 }
 
-function getSuggestedTask(tasks: Task[], currentPlanet: string): Task | null {
-  const pending = tasks.filter(t => !t.completed);
-  if (pending.length === 0) return null;
+const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
+function getSuggestedTasks(tasks: Task[], currentPlanet: string): Task[] {
   const today = getTodayString();
+  const planet = currentPlanet.toUpperCase();
 
-  const todayTasks = pending.filter(t => t.dueDate === today);
+  const matched = tasks.filter(
+    t =>
+      !t.completed &&
+      t.dueDate === today &&
+      t.suggestedPlanet.toUpperCase() === planet
+  );
 
-  if (todayTasks.length > 0) {
-    const planetAlignedToday = todayTasks.find(t => t.suggestedPlanet === currentPlanet);
-    return planetAlignedToday || todayTasks[0];
-  }
+  matched.sort((a, b) => {
+    const aR = a.priority != null ? (PRIORITY_RANK[a.priority] ?? 3) : 3;
+    const bR = b.priority != null ? (PRIORITY_RANK[b.priority] ?? 3) : 3;
+    return aR - bR;
+  });
 
-  const planetAligned = pending
-    .filter(t => !t.dueDate)
-    .find(t => t.suggestedPlanet === currentPlanet);
-  if (planetAligned) return planetAligned;
-
-  const anyWithoutDate = pending.find(t => !t.dueDate);
-  return anyWithoutDate || pending[0];
+  return matched;
 }
 
 export default function HomeScreen() {
@@ -101,6 +103,7 @@ export default function HomeScreen() {
     });
   }, []);
 
+  // 60-second fallback poll
   useEffect(() => {
     if (hours.length === 0) return;
     const interval = setInterval(() => {
@@ -109,9 +112,20 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, [hours, refreshCurrentHour]);
 
-  const suggestedTask = currentHour
-    ? getSuggestedTask(tasks, currentHour.planet)
-    : null;
+  // Precise timeout: fires exactly when the current hour's end time passes
+  useEffect(() => {
+    if (!currentHour || hours.length === 0) return;
+    const msUntilEnd = currentHour.endMs - Date.now();
+    if (msUntilEnd <= 0) return;
+    const timeout = setTimeout(() => {
+      refreshCurrentHour(hours);
+    }, msUntilEnd + 500);
+    return () => clearTimeout(timeout);
+  }, [currentHour, hours, refreshCurrentHour]);
+
+  const suggestedTasks = currentHour
+    ? getSuggestedTasks(tasks, currentHour.planet)
+    : [];
 
   const now = new Date();
   const greeting =
@@ -121,14 +135,10 @@ export default function HomeScreen() {
       ? 'Good afternoon'
       : 'Good evening';
   const displayName = user?.name || 'Seeker';
-  const today = getTodayString();
 
   const energyPlanetColors = energy
     ? COLORS.planets[energy.highlightPlanet as keyof typeof COLORS.planets]
     : null;
-
-  const isTaskToday =
-    suggestedTask?.dueDate === today;
 
   return (
     <CosmicBackground>
@@ -220,55 +230,77 @@ export default function HomeScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(240).springify()} style={styles.section}>
-          <SectionHeader title="Suggested Task" />
-          {suggestedTask ? (
-            <CosmicCard
-              glowColor={
-                COLORS.categories[suggestedTask.category as keyof typeof COLORS.categories]
-                  ?.color
-              }
-            >
-              <View style={styles.suggestRow}>
-                <Ionicons
-                  name={isTaskToday ? 'calendar' : 'bulb-outline'}
-                  size={20}
-                  color={isTaskToday ? COLORS.success : COLORS.gold}
-                />
-                <View style={styles.suggestContent}>
-                  {isTaskToday && (
-                    <View style={styles.todayBadge}>
-                      <Text style={styles.todayBadgeText}>Scheduled for today</Text>
-                    </View>
-                  )}
-                  <Text style={styles.suggestTitle}>{suggestedTask.title}</Text>
-                  {suggestedTask.description ? (
-                    <Text style={styles.suggestDescription}>
-                      {suggestedTask.description}
-                    </Text>
-                  ) : null}
-                  <View style={styles.suggestMeta}>
-                    <GlowTag
-                      label={suggestedTask.category}
-                      category={suggestedTask.category}
-                    />
-                    {currentHour && (
-                      <Text style={styles.suggestTime}>
-                        {isTaskToday
-                          ? `${currentHour.planet} Hour`
-                          : `Best now — ${currentHour.planet} Hour`}
-                      </Text>
-                    )}
-                  </View>
-                </View>
+          <SectionHeader title="Suggested Tasks" />
+          <CosmicCard style={styles.suggestCard}>
+            {/* Hour label inside card */}
+            {currentHour && (
+              <View style={styles.suggestHourRow}>
+                <View style={styles.nowDot} />
+                <Text style={styles.suggestHourLabel}>
+                  {currentHour.planet} Hour · {currentHour.start} – {currentHour.end}
+                </Text>
               </View>
-            </CosmicCard>
-          ) : (
-            <CosmicCard>
-              <Text style={styles.emptyText}>
-                No tasks yet — align your first intention.
-              </Text>
-            </CosmicCard>
-          )}
+            )}
+
+            {suggestedTasks.length > 0 ? (
+              <View style={styles.suggestList}>
+                {suggestedTasks.map((task, idx) => {
+                  const priCfg = task.priority
+                    ? PRIORITY_CONFIG[task.priority as TaskPriority]
+                    : null;
+                  return (
+                    <View
+                      key={task.id}
+                      style={[
+                        styles.suggestItem,
+                        idx < suggestedTasks.length - 1 && styles.suggestItemBorder,
+                      ]}
+                    >
+                      {/* Priority bar */}
+                      <View
+                        style={[
+                          styles.suggestPriBar,
+                          { backgroundColor: priCfg?.color ?? COLORS.textDim },
+                        ]}
+                      />
+                      <View style={styles.suggestItemContent}>
+                        <Text style={styles.suggestTitle} numberOfLines={1}>
+                          {task.title}
+                        </Text>
+                        {task.description ? (
+                          <Text style={styles.suggestDescription} numberOfLines={1}>
+                            {task.description}
+                          </Text>
+                        ) : null}
+                        <View style={styles.suggestMeta}>
+                          <GlowTag label={task.category} category={task.category} />
+                          {priCfg && (
+                            <View style={[styles.priChip, { backgroundColor: priCfg.bg }]}>
+                              <Text style={[styles.priChipText, { color: priCfg.color }]}>
+                                {priCfg.label}
+                              </Text>
+                            </View>
+                          )}
+                          {task.suggestedTimes.length > 0 && (
+                            <Text style={styles.suggestTime}>
+                              {task.suggestedTimes[0]}
+                            </Text>
+                          )}
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={styles.suggestEmpty}>
+                <Ionicons name="moon-outline" size={22} color={COLORS.textDim} />
+                <Text style={styles.emptyText}>
+                  No intentions aligned to this hour today.
+                </Text>
+              </View>
+            )}
+          </CosmicCard>
         </Animated.View>
       </ScrollView>
     </CosmicBackground>
@@ -403,55 +435,80 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 2,
   },
-  suggestRow: {
+  suggestCard: { gap: 0, padding: 0 },
+  suggestHourRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.cardBorder,
   },
-  suggestContent: {
-    flex: 1,
-    gap: 6,
-  },
-  todayBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(74, 222, 128, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(74, 222, 128, 0.3)',
-    marginBottom: 2,
-  },
-  todayBadgeText: {
-    fontSize: 10,
-    fontFamily: 'Inter_600SemiBold',
+  suggestHourLabel: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
     color: COLORS.success,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
+  suggestList: { gap: 0 },
+  suggestItem: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  suggestItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.cardBorder,
+  },
+  suggestPriBar: {
+    width: 3,
+    borderRadius: 2,
+    marginRight: 12,
+    alignSelf: 'stretch',
+  },
+  suggestItemContent: { flex: 1, gap: 5 },
   suggestTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: 'Inter_500Medium',
     color: COLORS.text,
-    lineHeight: 22,
+    lineHeight: 21,
   },
   suggestDescription: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: COLORS.textSecondary,
-    lineHeight: 18,
+    lineHeight: 17,
   },
   suggestMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     flexWrap: 'wrap',
-    marginTop: 2,
+    marginTop: 1,
   },
   suggestTime: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: 'Inter_400Regular',
     color: COLORS.gold,
+  },
+  priChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  priChipText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.3,
+  },
+  suggestEmpty: {
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 20,
+    paddingHorizontal: 16,
   },
   loadingText: {
     fontSize: 14,

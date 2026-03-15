@@ -28,6 +28,7 @@ export interface Task {
 export interface PlanetaryHour {
   start: string;
   end: string;
+  endMs: number;
   planet: string;
   meaning: string;
   suggestedCategories: string[];
@@ -125,9 +126,11 @@ function transformApiPlanetaryHour(raw: any): PlanetaryHour {
   const categories: string[] = (raw.suggestedCategories ?? []).map(
     (c: string) => c.charAt(0).toUpperCase() + c.slice(1).toLowerCase()
   );
+  const endMs = new Date(raw.endTime).getTime();
   return {
     start: formatIsoTime(raw.startTime),
     end: formatIsoTime(raw.endTime),
+    endMs,
     planet,
     meaning: PLANET_MEANINGS[raw.planet] ?? categories.join(', '),
     suggestedCategories: categories,
