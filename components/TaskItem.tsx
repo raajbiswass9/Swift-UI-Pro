@@ -84,12 +84,6 @@ export function TaskItem({ task, onToggle, onDelete }: Props) {
             <View style={styles.meta}>
               <GlowTag label={task.category} category={task.category} />
               <PlanetBadge planet={task.suggestedPlanet} size="sm" />
-              {task.startTime ? (
-                <View style={styles.startTimeChip}>
-                  <Ionicons name="alarm-outline" size={10} color={COLORS.accentLight} />
-                  <Text style={styles.startTimeText}>{task.startTime}</Text>
-                </View>
-              ) : null}
               {priorityCfg && (
                 <View style={[styles.priorityChip, { backgroundColor: priorityCfg.bg }]}>
                   <Text style={[styles.priorityText, { color: priorityCfg.color }]}>
@@ -105,13 +99,23 @@ export function TaskItem({ task, onToggle, onDelete }: Props) {
           </Pressable>
         </View>
 
-        {(task.description || task.dueDate || task.duration) && (
+        {(task.description || task.dueDate || task.duration || task.suggestedTimes.length > 0) && (
           <View style={styles.extraSection}>
             {task.description ? (
               <Text style={[styles.description, task.completed && styles.descriptionDone]}>
                 {task.description}
               </Text>
             ) : null}
+            {task.suggestedTimes.length > 0 && (
+              <View style={styles.timesRow}>
+                <Ionicons name="alarm-outline" size={11} color={COLORS.accentLight} />
+                {task.suggestedTimes.map((t, i) => (
+                  <View key={i} style={styles.timeChip}>
+                    <Text style={styles.timeChipText}>{t}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
             <View style={styles.extraMetaRow}>
               {task.dueDate ? (
                 <View style={styles.metaPill}>
@@ -207,23 +211,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     letterSpacing: 0.3,
   },
-  startTimeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: COLORS.accent + '20',
-    borderWidth: 1,
-    borderColor: COLORS.accentLight + '50',
-  },
-  startTimeText: {
-    fontSize: 10,
-    fontFamily: 'Inter_600SemiBold',
-    color: COLORS.accentLight,
-    letterSpacing: 0.2,
-  },
   deleteBtn: {
     padding: 4,
     alignSelf: 'flex-start',
@@ -256,5 +243,25 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
     color: COLORS.gold,
+  },
+  timesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  timeChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: COLORS.accent + '20',
+    borderWidth: 1,
+    borderColor: COLORS.accentLight + '50',
+  },
+  timeChipText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    color: COLORS.accentLight,
+    letterSpacing: 0.2,
   },
 });

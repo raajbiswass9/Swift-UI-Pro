@@ -15,8 +15,7 @@ interface AppContextValue {
     description?: string,
     dueDate?: string,
     duration?: string,
-    priority?: TaskPriority,
-    startTime?: string
+    priority?: TaskPriority
   ) => void;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
@@ -29,7 +28,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const STORAGE_KEYS = {
   user: 'cosmicdo_user',
-  tasks: 'cosmicdo_tasks_v2',
+  tasks: 'cosmicdo_tasks_v3',
   onboarded: 'cosmicdo_onboarded',
   notifications: 'cosmicdo_notifications',
 };
@@ -93,8 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     description?: string,
     dueDate?: string,
     duration?: string,
-    priority?: TaskPriority,
-    startTime?: string
+    priority?: TaskPriority
   ) => {
     const newTask: Task = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -104,9 +102,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completed: false,
       suggestedPlanet: CATEGORY_PLANET_MAP[category] || 'Sun',
       dueDate: dueDate?.trim() || undefined,
-      startTime: startTime || undefined,
       duration: duration || undefined,
       priority: priority || undefined,
+      suggestedTimes: [],
     };
     const updated = [...tasks, newTask];
     setTasks(updated);

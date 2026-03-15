@@ -20,9 +20,9 @@ export interface Task {
   completed: boolean;
   suggestedPlanet: string;
   dueDate?: string;
-  startTime?: string;
   duration?: string;
   priority?: TaskPriority;
+  suggestedTimes: string[];
 }
 
 export interface PlanetaryHour {
@@ -48,7 +48,7 @@ function capitalizeHora(hora: string): string {
   return hora.charAt(0).toUpperCase() + hora.slice(1).toLowerCase();
 }
 
-function formatApiTime(isoString: string): string {
+function formatIsoTime(isoString: string): string {
   const date = new Date(isoString);
   const h = date.getHours();
   const m = date.getMinutes();
@@ -58,13 +58,41 @@ function formatApiTime(isoString: string): string {
   return `${hour}:${min} ${ampm}`;
 }
 
+const PLANET_MEANINGS: Record<string, string> = {
+  JUPITER: 'Expansion, abundance, and financial growth',
+  MARS: 'Energy, action, and physical vitality',
+  SUN: 'Leadership, visibility, and new beginnings',
+  VENUS: 'Love, beauty, and creative pursuits',
+  MERCURY: 'Communication, contracts, and quick decisions',
+  MOON: 'Intuition, emotions, and inner reflection',
+  SATURN: 'Discipline, structure, and long-term planning',
+};
+
+// Build planet → [startTime, ...] lookup from the planetary hours JSON at load time
+const _rawHours = planetaryHoursJson as any;
+const _rawHoursItems: any[] = _rawHours.success && Array.isArray(_rawHours.data)
+  ? _rawHours.data
+  : (Array.isArray(_rawHours) ? _rawHours : []);
+
+const PLANET_TIMES_MAP: Record<string, string[]> = {};
+for (const h of _rawHoursItems) {
+  const planet = (h.planet ?? '').toUpperCase();
+  if (!PLANET_TIMES_MAP[planet]) PLANET_TIMES_MAP[planet] = [];
+  PLANET_TIMES_MAP[planet].push(formatIsoTime(h.startTime));
+}
+
 export function transformApiTask(raw: any): Task {
   const category = (raw.category ?? '').toLowerCase() as Task['category'];
   const priority = raw.priority ? (raw.priority.toLowerCase() as TaskPriority) : undefined;
   const completed = raw.status === 'Completed' || !!raw.completedAt;
-  const startTime = Array.isArray(raw.suggestedTimeStart) && raw.suggestedTimeStart[0]
-    ? formatApiTime(raw.suggestedTimeStart[0])
-    : undefined;
+
+  let suggestedTimes: string[];
+  if (Array.isArray(raw.suggestedTimeStart) && raw.suggestedTimeStart.length > 0) {
+    suggestedTimes = raw.suggestedTimeStart.map((t: string) => formatIsoTime(t));
+  } else {
+    const horaKey = (raw.suggestedHora ?? raw.suggestedPlanet ?? '').toUpperCase();
+    suggestedTimes = PLANET_TIMES_MAP[horaKey] ?? [];
+  }
 
   return {
     id: raw.id,
@@ -76,7 +104,7 @@ export function transformApiTask(raw: any): Task {
     dueDate: raw.targetDate ?? raw.dueDate ?? undefined,
     duration: raw.duration || undefined,
     priority,
-    startTime,
+    suggestedTimes,
   };
 }
 
@@ -92,34 +120,14 @@ export async function getTasks(): Promise<Task[]> {
   return items.map(transformApiTask);
 }
 
-const PLANET_MEANINGS: Record<string, string> = {
-  JUPITER: 'Expansion, abundance, and financial growth',
-  MARS: 'Energy, action, and physical vitality',
-  SUN: 'Leadership, visibility, and new beginnings',
-  VENUS: 'Love, beauty, and creative pursuits',
-  MERCURY: 'Communication, contracts, and quick decisions',
-  MOON: 'Intuition, emotions, and inner reflection',
-  SATURN: 'Discipline, structure, and long-term planning',
-};
-
-function formatHourTime(isoString: string): string {
-  const date = new Date(isoString);
-  const h = date.getHours();
-  const m = date.getMinutes();
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const hour = h % 12 || 12;
-  const min = m.toString().padStart(2, '0');
-  return `${hour}:${min} ${ampm}`;
-}
-
 function transformApiPlanetaryHour(raw: any): PlanetaryHour {
   const planet = capitalizeHora(raw.planet ?? '');
   const categories: string[] = (raw.suggestedCategories ?? []).map(
     (c: string) => c.charAt(0).toUpperCase() + c.slice(1).toLowerCase()
   );
   return {
-    start: formatHourTime(raw.startTime),
-    end: formatHourTime(raw.endTime),
+    start: formatIsoTime(raw.startTime),
+    end: formatIsoTime(raw.endTime),
     planet,
     meaning: PLANET_MEANINGS[raw.planet] ?? categories.join(', '),
     suggestedCategories: categories,
