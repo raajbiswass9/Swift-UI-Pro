@@ -18,6 +18,18 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
+function isTimePast(timeStr: string): boolean {
+  const match = timeStr.match(/^(\d+):(\d+)\s*(AM|PM)$/i);
+  if (!match) return false;
+  let hours = parseInt(match[1]);
+  const mins = parseInt(match[2]);
+  const period = match[3].toUpperCase();
+  if (period === 'PM' && hours !== 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  const now = new Date();
+  return hours * 60 + mins < now.getHours() * 60 + now.getMinutes();
+}
+
 function formatDueDate(dateStr: string): string {
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
@@ -109,11 +121,19 @@ export function TaskItem({ task, onToggle, onDelete }: Props) {
             {task.suggestedTimes.length > 0 && (
               <View style={styles.timesRow}>
                 <Ionicons name="alarm-outline" size={11} color={COLORS.accentLight} />
-                {task.suggestedTimes.map((t, i) => (
-                  <View key={i} style={styles.timeChip}>
-                    <Text style={styles.timeChipText}>{t}</Text>
-                  </View>
-                ))}
+                {task.suggestedTimes.map((t, i) => {
+                  const past = isTimePast(t);
+                  return (
+                    <View key={i} style={[styles.timeChip, past && styles.timeChipPast]}>
+                      {past && (
+                        <Ionicons name="ban-outline" size={9} color={COLORS.textDim} />
+                      )}
+                      <Text style={[styles.timeChipText, past && styles.timeChipTextPast]}>
+                        {t}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             )}
             <View style={styles.extraMetaRow}>
@@ -251,6 +271,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   timeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -258,10 +281,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.accentLight + '50',
   },
+  timeChipPast: {
+    backgroundColor: 'rgba(150, 165, 220, 0.06)',
+    borderColor: 'rgba(150, 165, 220, 0.15)',
+  },
   timeChipText: {
     fontSize: 10,
     fontFamily: 'Inter_600SemiBold',
     color: COLORS.accentLight,
     letterSpacing: 0.2,
+  },
+  timeChipTextPast: {
+    color: COLORS.textDim,
+    textDecorationLine: 'line-through',
   },
 });
