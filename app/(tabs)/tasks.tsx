@@ -34,11 +34,6 @@ const CATEGORIES: { key: Task['category']; label: string }[] = [
 
 const DURATIONS = ['15 min', '30 min', '45 min', '1 hr', '2 hr', '3 hr', '4 hr+'];
 
-const START_TIMES = [
-  '6:00 AM', '7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM',
-  '12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM',
-  '6:00 PM', '7:00 PM', '8:00 PM', '9:00 PM', '10:00 PM',
-];
 
 const PRIORITIES: { key: TaskPriority; label: string; icon: string }[] = [
   { key: 'high',   label: 'High',   icon: 'arrow-up-circle-outline' },
@@ -140,7 +135,6 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
   const [dueDateError, setDueDateError] = useState('');
   const [duration, setDuration] = useState<string | null>(null);
   const [priority, setPriority] = useState<TaskPriority | null>(null);
-  const [startTime, setStartTime] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
 
   const validateDate = (val: string): boolean => {
@@ -170,8 +164,7 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
       description,
       dueDate.trim() || undefined,
       duration || undefined,
-      priority || undefined,
-      startTime || undefined
+      priority || undefined
     );
     resetForm();
     onClose();
@@ -186,7 +179,6 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
     setDueDateError('');
     setDuration(null);
     setPriority(null);
-    setStartTime(null);
   };
 
   const handleClose = () => {
@@ -286,15 +278,6 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
                   onSelect={v => setDuration(v)}
                   getLabel={d => d}
                   getKey={d => d}
-                />
-
-                <ChipRow
-                  label="Start Time (optional)"
-                  options={START_TIMES}
-                  selected={startTime}
-                  onSelect={v => setStartTime(v)}
-                  getLabel={t => t}
-                  getKey={t => t}
                 />
 
                 <View style={styles.fieldGroup}>

@@ -84,6 +84,12 @@ export function TaskItem({ task, onToggle, onDelete }: Props) {
             <View style={styles.meta}>
               <GlowTag label={task.category} category={task.category} />
               <PlanetBadge planet={task.suggestedPlanet} size="sm" />
+              {task.startTime ? (
+                <View style={styles.startTimeChip}>
+                  <Ionicons name="alarm-outline" size={10} color={COLORS.accentLight} />
+                  <Text style={styles.startTimeText}>{task.startTime}</Text>
+                </View>
+              ) : null}
               {priorityCfg && (
                 <View style={[styles.priorityChip, { backgroundColor: priorityCfg.bg }]}>
                   <Text style={[styles.priorityText, { color: priorityCfg.color }]}>
@@ -111,14 +117,6 @@ export function TaskItem({ task, onToggle, onDelete }: Props) {
                 <View style={styles.metaPill}>
                   <Ionicons name="calendar-outline" size={11} color={COLORS.gold} />
                   <Text style={styles.metaPillText}>{formatDueDate(task.dueDate)}</Text>
-                </View>
-              ) : null}
-              {task.startTime ? (
-                <View style={styles.metaPill}>
-                  <Ionicons name="alarm-outline" size={11} color={COLORS.accentLight} />
-                  <Text style={[styles.metaPillText, { color: COLORS.accentLight }]}>
-                    {task.startTime}
-                  </Text>
                 </View>
               ) : null}
               {task.duration ? (
@@ -208,6 +206,23 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: 'Inter_600SemiBold',
     letterSpacing: 0.3,
+  },
+  startTimeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: COLORS.accent + '20',
+    borderWidth: 1,
+    borderColor: COLORS.accentLight + '50',
+  },
+  startTimeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    color: COLORS.accentLight,
+    letterSpacing: 0.2,
   },
   deleteBtn: {
     padding: 4,
