@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -14,28 +14,10 @@ import { getPlanetaryHours, PlanetaryHour } from '@/services/mockApi';
 import { COLORS } from '@/constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 
-function parseFormattedTime(timeStr: string): number {
-  const match = timeStr.match(/^(\d+):(\d+)\s*(AM|PM)$/i);
-  if (!match) return 0;
-  let hours = parseInt(match[1]);
-  const mins = parseInt(match[2]);
-  const period = match[3].toUpperCase();
-  if (period === 'PM' && hours !== 12) hours += 12;
-  if (period === 'AM' && hours === 12) hours = 0;
-  return hours * 60 + mins;
-}
-
 function getCurrentHourIndex(hours: PlanetaryHour[]): number {
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const idx = hours.findIndex(h => {
-    const start = parseFormattedTime(h.start);
-    let end = parseFormattedTime(h.end);
-    if (end <= start) end += 24 * 60;
-    const adjusted = end < start ? currentMinutes + 24 * 60 : currentMinutes;
-    return adjusted >= start && adjusted < end;
-  });
-  return idx >= 0 ? idx : 0;
+  const now = Date.now();
+  const idx = hours.findIndex(h => now >= h.startMs && now < h.endMs);
+  return idx >= 0 ? idx : -1;
 }
 
 function CategoryChip({ label }: { label: string }) {
@@ -110,11 +92,15 @@ function PlanetaryHourItem({ item, isActive, index }: { item: PlanetaryHour; isA
 export default function PlanetaryScreen() {
   const insets = useSafeAreaInsets();
   const [hours, setHours] = useState<PlanetaryHour[]>([]);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [loading, setLoading] = useState(true);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
+
+  const refreshActive = useCallback((loadedHours: PlanetaryHour[]) => {
+    setActiveIndex(getCurrentHourIndex(loadedHours));
+  }, []);
 
   useEffect(() => {
     getPlanetaryHours().then(h => {
@@ -123,6 +109,22 @@ export default function PlanetaryScreen() {
       setLoading(false);
     });
   }, []);
+
+  // 60-second fallback poll
+  useEffect(() => {
+    if (hours.length === 0) return;
+    const interval = setInterval(() => refreshActive(hours), 60 * 1000);
+    return () => clearInterval(interval);
+  }, [hours, refreshActive]);
+
+  // Precise timeout: fires exactly when the active hour ends
+  useEffect(() => {
+    if (activeIndex < 0 || activeIndex >= hours.length) return;
+    const msUntilEnd = hours[activeIndex].endMs - Date.now();
+    if (msUntilEnd <= 0) return;
+    const timeout = setTimeout(() => refreshActive(hours), msUntilEnd + 500);
+    return () => clearTimeout(timeout);
+  }, [activeIndex, hours, refreshActive]);
 
   const currentHour = hours[activeIndex];
   const currentPlanetColors = currentHour

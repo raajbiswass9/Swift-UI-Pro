@@ -8,12 +8,12 @@
       "category": "TRAVEL",
       "priority": "MEDIUM",
       "status": "Pending",
-      "targetDate": "2026-03-19",
+      "targetDate": "2026-03-15",
       "duration": "1 hours",
       "suggestedHora": "MOON",
       "suggestedTimeStart": [
-        "2026-03-19T11:08:16Z",
-        "2026-03-19T18:12:01Z"
+        "2026-03-15T11:08:16Z",
+        "2026-03-15T18:12:01Z"
       ],
       "suggestedTimeEnd": null,
       "completedAt": null,
@@ -27,10 +27,13 @@
       "category": "LEARNING",
       "priority": "MEDIUM",
       "status": "Pending",
-      "targetDate": null,
+      "targetDate": "2026-03-15",
       "duration": "1 hours",
       "suggestedHora": "MERCURY",
-      "suggestedTimeStart": null,
+      "suggestedTimeStart": [
+        "2026-03-15T10:07:45Z",
+        "2026-03-15T17:11:22Z"
+      ],
       "suggestedTimeEnd": null,
       "completedAt": null,
       "createdAt": "2026-03-15T23:06:19.966",

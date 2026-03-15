@@ -26,29 +26,9 @@ import {
 import { COLORS } from '@/constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 
-function timeStrToMinutes(timeStr: string): number {
-  const [h, m] = timeStr.split(':').map(Number);
-  return h * 60 + (m || 0);
-}
-
 function getCurrentHour(hours: PlanetaryHour[]): PlanetaryHour | null {
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-  const found = hours.find(h => {
-    const start = timeStrToMinutes(h.start);
-    const end = timeStrToMinutes(h.end);
-
-    if (end === 0) {
-      return currentMinutes >= start;
-    }
-    if (start > end) {
-      return currentMinutes >= start || currentMinutes < end;
-    }
-    return currentMinutes >= start && currentMinutes < end;
-  });
-
-  return found || hours[0] || null;
+  const now = Date.now();
+  return hours.find(h => now >= h.startMs && now < h.endMs) ?? null;
 }
 
 function getTodayString(): string {
