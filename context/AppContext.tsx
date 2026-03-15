@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Task, TaskPriority, User, CATEGORY_PLANET_MAP } from '@/services/mockApi';
+import { Task, TaskPriority, User, CATEGORY_PLANET_MAP, transformApiTask } from '@/services/mockApi';
 import tasksJson from '@/mock-data/tasks.json';
 
 interface AppContextValue {
@@ -29,7 +29,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const STORAGE_KEYS = {
   user: 'cosmicdo_user',
-  tasks: 'cosmicdo_tasks',
+  tasks: 'cosmicdo_tasks_v2',
   onboarded: 'cosmicdo_onboarded',
   notifications: 'cosmicdo_notifications',
 };
@@ -55,12 +55,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (storedTasks) {
           setTasks(JSON.parse(storedTasks));
         } else {
-          setTasks(tasksJson as Task[]);
+          const raw = tasksJson as any;
+          const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
+          setTasks(items.map(transformApiTask));
         }
         if (storedOnboarded === 'true') setHasOnboardedState(true);
         if (storedNotif === 'true') setNotificationsEnabledState(true);
       } catch (e) {
-        setTasks(tasksJson as Task[]);
+        const raw = tasksJson as any;
+        const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : [];
+        setTasks(items.map(transformApiTask));
       } finally {
         setIsLoading(false);
       }

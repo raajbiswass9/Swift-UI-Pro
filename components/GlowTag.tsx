@@ -12,6 +12,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   financial: 'Financial',
   communication: 'Comms',
   health: 'Health',
+  travel: 'Travel',
+  learning: 'Learning',
 };
 
 export function GlowTag({ label, category }: Props) {

@@ -34,6 +34,8 @@ export const COLORS = {
     financial: { color: '#FFB347', bg: 'rgba(255, 179, 71, 0.12)' },
     communication: { color: '#7DE8C8', bg: 'rgba(125, 232, 200, 0.12)' },
     health: { color: '#FF5E5E', bg: 'rgba(255, 94, 94, 0.12)' },
+    travel: { color: '#60CFFF', bg: 'rgba(96, 207, 255, 0.12)' },
+    learning: { color: '#B4A0FF', bg: 'rgba(180, 160, 255, 0.12)' },
   },
 
   success: '#4ade80',

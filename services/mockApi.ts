@@ -16,7 +16,7 @@ export interface Task {
   id: string;
   title: string;
   description?: string;
-  category: 'creative' | 'financial' | 'communication' | 'health';
+  category: 'creative' | 'financial' | 'communication' | 'health' | 'travel' | 'learning';
   completed: boolean;
   suggestedPlanet: string;
   dueDate?: string;
@@ -42,6 +42,43 @@ export interface DailyEnergy {
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+function capitalizeHora(hora: string): string {
+  if (!hora) return 'Sun';
+  return hora.charAt(0).toUpperCase() + hora.slice(1).toLowerCase();
+}
+
+function formatApiTime(isoString: string): string {
+  const date = new Date(isoString);
+  const h = date.getHours();
+  const m = date.getMinutes();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hour = h % 12 || 12;
+  const min = m.toString().padStart(2, '0');
+  return `${hour}:${min} ${ampm}`;
+}
+
+export function transformApiTask(raw: any): Task {
+  const category = (raw.category ?? '').toLowerCase() as Task['category'];
+  const priority = raw.priority ? (raw.priority.toLowerCase() as TaskPriority) : undefined;
+  const completed = raw.status === 'Completed' || !!raw.completedAt;
+  const startTime = Array.isArray(raw.suggestedTimeStart) && raw.suggestedTimeStart[0]
+    ? formatApiTime(raw.suggestedTimeStart[0])
+    : undefined;
+
+  return {
+    id: raw.id,
+    title: raw.name ?? raw.title ?? '',
+    description: raw.description || undefined,
+    category,
+    completed,
+    suggestedPlanet: capitalizeHora(raw.suggestedHora ?? raw.suggestedPlanet ?? 'Sun'),
+    dueDate: raw.targetDate ?? raw.dueDate ?? undefined,
+    duration: raw.duration || undefined,
+    priority,
+    startTime,
+  };
+}
+
 export async function getUser(): Promise<User> {
   await delay(300);
   return userJson as User;
@@ -49,7 +86,9 @@ export async function getUser(): Promise<User> {
 
 export async function getTasks(): Promise<Task[]> {
   await delay(300);
-  return tasksJson as Task[];
+  const raw = tasksJson as any;
+  const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
+  return items.map(transformApiTask);
 }
 
 export async function getPlanetaryHours(): Promise<PlanetaryHour[]> {
@@ -67,6 +106,8 @@ export const CATEGORY_PLANET_MAP: Record<string, string> = {
   financial: 'Jupiter',
   communication: 'Mercury',
   health: 'Mars',
+  travel: 'Moon',
+  learning: 'Mercury',
 };
 
 export const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string; bg: string }> = {

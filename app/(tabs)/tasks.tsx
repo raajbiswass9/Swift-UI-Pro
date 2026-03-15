@@ -30,6 +30,8 @@ const CATEGORIES: { key: Task['category']; label: string }[] = [
   { key: 'financial', label: 'Financial' },
   { key: 'communication', label: 'Comms' },
   { key: 'health', label: 'Health' },
+  { key: 'travel', label: 'Travel' },
+  { key: 'learning', label: 'Learning' },
 ];
 
 const DURATIONS = ['15 min', '30 min', '45 min', '1 hr', '2 hr', '3 hr', '4 hr+'];
