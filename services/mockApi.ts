@@ -20,6 +20,7 @@ export interface Task {
   completed: boolean;
   suggestedPlanet: string;
   dueDate?: string;
+  startTime?: string;
   duration?: string;
   priority?: TaskPriority;
 }

@@ -15,7 +15,8 @@ interface AppContextValue {
     description?: string,
     dueDate?: string,
     duration?: string,
-    priority?: TaskPriority
+    priority?: TaskPriority,
+    startTime?: string
   ) => void;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
@@ -88,7 +89,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     description?: string,
     dueDate?: string,
     duration?: string,
-    priority?: TaskPriority
+    priority?: TaskPriority,
+    startTime?: string
   ) => {
     const newTask: Task = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
@@ -98,6 +100,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completed: false,
       suggestedPlanet: CATEGORY_PLANET_MAP[category] || 'Sun',
       dueDate: dueDate?.trim() || undefined,
+      startTime: startTime || undefined,
       duration: duration || undefined,
       priority: priority || undefined,
     };

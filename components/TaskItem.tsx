@@ -113,10 +113,18 @@ export function TaskItem({ task, onToggle, onDelete }: Props) {
                   <Text style={styles.metaPillText}>{formatDueDate(task.dueDate)}</Text>
                 </View>
               ) : null}
+              {task.startTime ? (
+                <View style={styles.metaPill}>
+                  <Ionicons name="alarm-outline" size={11} color={COLORS.accentLight} />
+                  <Text style={[styles.metaPillText, { color: COLORS.accentLight }]}>
+                    {task.startTime}
+                  </Text>
+                </View>
+              ) : null}
               {task.duration ? (
                 <View style={styles.metaPill}>
-                  <Ionicons name="time-outline" size={11} color={COLORS.accentLight} />
-                  <Text style={[styles.metaPillText, { color: COLORS.accentLight }]}>
+                  <Ionicons name="time-outline" size={11} color={COLORS.textSecondary} />
+                  <Text style={[styles.metaPillText, { color: COLORS.textSecondary }]}>
                     {task.duration}
                   </Text>
                 </View>
