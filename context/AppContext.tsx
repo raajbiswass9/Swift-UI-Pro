@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   saveAuthToken,
@@ -6,8 +7,10 @@ import {
   getApiProfile,
   getTasksApiData,
   getHoraApiData,
+  saveHoraApiData,
   clearAllSecureData,
   apiPost,
+  apiGet,
   ApiProfile,
 } from '@/lib/api';
 import {
@@ -227,6 +230,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const transformed = rawItems.map(transformApiTask);
     setTasks(transformed);
   };
+
+  // Fetches fresh hora data for today if stored data is stale. Silent on failure.
+  const refreshHoraForToday = useCallback(async () => {
+    if (!apiProfile) return;
+    const today = new Date().toISOString().split('T')[0];
+
+    // Derive freshness from the stored data's first item startTime — no extra key needed
+    const stored = await getHoraApiData();
+    if (stored && stored.length > 0) {
+      const storedDate = (stored[0]?.startTime ?? '').split('T')[0];
+      if (storedDate === today) return;
+    }
+
+    const city = apiProfile.currentCity || apiProfile.birthProfile?.city || 'London';
+    try {
+      const res = await apiGet<{ success: boolean; data: any[] }>(
+        `/api/v1/astrology/hora?date=${today}&cityName=${encodeURIComponent(city)}`
+      );
+      if (res.success && Array.isArray(res.data)) {
+        setHoraCache(res.data);
+        setNotifHoraCache(res.data);
+        await saveHoraApiData(res.data);
+      }
+    } catch {
+      // Silent — never disrupt the user for a background refresh
+    }
+  }, [apiProfile]);
+
+  // Auto-refresh hora: on foreground and at 12:01 AM
+  useEffect(() => {
+    if (!hasOnboarded || !isRegistered || !apiProfile) return;
+
+    refreshHoraForToday();
+
+    const appStateSub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') refreshHoraForToday();
+    });
+
+    const now = new Date();
+    const midnight = new Date();
+    midnight.setHours(24, 1, 0, 0); // 12:01 AM next day
+    const msUntilMidnight = midnight.getTime() - now.getTime();
+    const midnightTimer = setTimeout(refreshHoraForToday, msUntilMidnight);
+
+    return () => {
+      appStateSub.remove();
+      clearTimeout(midnightTimer);
+    };
+  }, [hasOnboarded, isRegistered, apiProfile, refreshHoraForToday]);
 
   const setNotificationsEnabled = async (val: boolean) => {
     if (val) {
