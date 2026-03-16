@@ -91,7 +91,7 @@ function CosmicEnergyModal({
           {/* Handle */}
           <View style={modalStyles.handle} />
 
-          <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+          <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ flex: 1 }}>
             {/* Header */}
             <View style={modalStyles.header}>
               <PlanetOrb planet={energy.highlightPlanet} size={60} />
@@ -190,15 +190,13 @@ const modalStyles = StyleSheet.create({
     backgroundColor: Platform.OS !== 'ios' ? COLORS.backgroundLight ?? '#0d1530' : 'transparent',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: 'rgba(123,111,240,0.2)',
     overflow: 'hidden',
-    maxHeight: '82%',
+    maxHeight: '85%',
+    flex: 1,
   },
   content: {
+    flex: 1,
     padding: 20,
-    gap: 0,
   },
   handle: {
     width: 36,
