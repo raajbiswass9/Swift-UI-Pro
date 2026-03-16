@@ -13,6 +13,9 @@ import {
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { queryClient } from '@/lib/query-client';
 import { AppProvider, useApp } from '@/context/AppContext';
+import { setupNotificationHandler } from '@/services/notificationService';
+
+setupNotificationHandler();
 
 SplashScreen.preventAutoHideAsync();
 

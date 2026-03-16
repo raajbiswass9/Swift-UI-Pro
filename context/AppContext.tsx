@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Task, TaskPriority, User, CATEGORY_PLANET_MAP, transformApiTask } from '@/services/mockApi';
+import {
+  requestNotificationPermissions,
+  scheduleHoraNotifications,
+  cancelHoraNotifications,
+} from '@/services/notificationService';
 import tasksJson from '@/mock-data/tasks.json';
 import userDataJson from '@/mock-data/userData.json';
 
@@ -90,7 +95,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         if (storedOnboarded === 'true') setHasOnboardedState(true);
-        if (storedNotif === 'true') setNotificationsEnabledState(true);
+        if (storedNotif === 'true') {
+          setNotificationsEnabledState(true);
+        }
       } catch (e) {
         const raw = tasksJson as any;
         const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : [];
@@ -103,6 +110,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!isLoading && notificationsEnabled && tasks.length > 0) {
+      scheduleHoraNotifications(tasks).catch(() => {});
+    }
+  }, [isLoading]);
+
   const setUser = async (u: User) => {
     setUserState(u);
     await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(u));
@@ -114,8 +127,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const setNotificationsEnabled = async (val: boolean) => {
-    setNotificationsEnabledState(val);
-    await AsyncStorage.setItem(STORAGE_KEYS.notifications, val ? 'true' : 'false');
+    if (val) {
+      const granted = await requestNotificationPermissions();
+      if (!granted) return;
+      setNotificationsEnabledState(true);
+      await AsyncStorage.setItem(STORAGE_KEYS.notifications, 'true');
+      await scheduleHoraNotifications(tasks);
+    } else {
+      setNotificationsEnabledState(false);
+      await AsyncStorage.setItem(STORAGE_KEYS.notifications, 'false');
+      await cancelHoraNotifications();
+    }
   };
 
   const addTask = async (
