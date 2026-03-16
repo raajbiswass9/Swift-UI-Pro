@@ -15,6 +15,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import DatePicker from 'react-native-date-picker';
 import { CosmicBackground } from '@/components/CosmicBackground';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { CosmicCard } from '@/components/CosmicCard';
@@ -40,44 +41,40 @@ const CITIES = [
   'Vienna', 'Warsaw', 'Washington DC', 'Zurich',
 ];
 
-function formatDateInput(prev: string, next: string): string {
-  const prevDigits = prev.replace(/\D/g, '');
-  const nextDigits = next.replace(/\D/g, '');
-  const deleting = nextDigits.length < prevDigits.length;
-
-  const digits = nextDigits.slice(0, 8);
-  if (deleting) {
-    if (digits.length <= 4) return digits;
-    if (digits.length <= 6) return digits.slice(0, 4) + '-' + digits.slice(4);
-    return digits.slice(0, 4) + '-' + digits.slice(4, 6) + '-' + digits.slice(6);
-  }
-  let out = digits;
-  if (digits.length > 4) out = digits.slice(0, 4) + '-' + digits.slice(4);
-  if (digits.length > 6) out = digits.slice(0, 4) + '-' + digits.slice(4, 6) + '-' + digits.slice(6);
-  return out;
+function parseSavedDate(dateStr: string | undefined): Date | null {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
 }
 
-function formatTimeInput(prev: string, next: string): string {
-  const prevDigits = prev.replace(/\D/g, '');
-  const nextDigits = next.replace(/\D/g, '');
-  const deleting = nextDigits.length < prevDigits.length;
-
-  const digits = nextDigits.slice(0, 4);
-  if (deleting) {
-    if (digits.length <= 2) return digits;
-    return digits.slice(0, 2) + ':' + digits.slice(2);
-  }
-  if (digits.length <= 2) return digits;
-  return digits.slice(0, 2) + ':' + digits.slice(2);
+function parseSavedTime(timeStr: string | undefined): Date | null {
+  if (!timeStr) return null;
+  const [hh, mm] = timeStr.split(':').map(Number);
+  if (isNaN(hh) || isNaN(mm)) return null;
+  const d = new Date();
+  d.setHours(hh, mm, 0, 0);
+  return d;
 }
 
-function isValidDate(val: string): boolean {
-  if (val.length < 10) return false;
-  const match = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return false;
-  const [, y, m, d] = match;
-  const date = new Date(`${y}-${m}-${d}`);
-  return !isNaN(date.getTime()) && date.getMonth() + 1 === parseInt(m);
+function formatDisplayDate(date: Date): string {
+  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+function formatDisplayTime(date: Date): string {
+  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatStorageDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatStorageTime(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
 }
 
 function CityPickerModal({
@@ -157,59 +154,31 @@ export default function BirthInfoScreen() {
   const insets = useSafeAreaInsets();
 
   const [name, setName] = useState(user?.name || '');
-  const [birthDate, setBirthDate] = useState(user?.birthProfile?.date || '');
-  const [birthTime, setBirthTime] = useState(user?.birthProfile?.time || '');
+  const [dateObj, setDateObj] = useState<Date | null>(parseSavedDate(user?.birthProfile?.date));
+  const [timeObj, setTimeObj] = useState<Date | null>(parseSavedTime(user?.birthProfile?.time));
   const [city, setCity] = useState(user?.birthProfile?.city || '');
   const [cityQuery, setCityQuery] = useState('');
+
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
   const [showCityPicker, setShowCityPicker] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const [nameFocused, setNameFocused] = useState(false);
-  const [dateFocused, setDateFocused] = useState(false);
-  const [timeFocused, setTimeFocused] = useState(false);
-
-  const [dateError, setDateError] = useState('');
-  const [timeError, setTimeError] = useState('');
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
-
-  const isValid = isValidDate(birthDate);
-
-  const handleNameChange = (text: string) => {
-    setName(text.replace(/[^a-zA-Z\s]/g, ''));
-  };
-
-  const handleDateChange = (text: string) => {
-    const formatted = formatDateInput(birthDate, text);
-    setBirthDate(formatted);
-    if (formatted.length === 10) {
-      setDateError(isValidDate(formatted) ? '' : 'Invalid date — use YYYY-MM-DD');
-    } else {
-      setDateError('');
-    }
-  };
-
-  const handleTimeChange = (text: string) => {
-    const formatted = formatTimeInput(birthTime, text);
-    setBirthTime(formatted);
-    if (formatted.length === 5) {
-      const [hh, mm] = formatted.split(':').map(Number);
-      setTimeError(hh < 24 && mm < 60 ? '' : 'Invalid time — use HH:MM');
-    } else {
-      setTimeError('');
-    }
-  };
+  const isValid = dateObj !== null;
 
   const handleSave = async () => {
-    if (!isValid) return;
+    if (!isValid || !dateObj) return;
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await setUser({
       ...(user as any),
       name: name.trim() || 'Seeker',
       birthProfile: {
-        date: birthDate.trim(),
-        time: birthTime.trim(),
+        date: formatStorageDate(dateObj),
+        time: timeObj ? formatStorageTime(timeObj) : '',
         city: city.trim(),
         latitude: user?.birthProfile?.latitude ?? 0,
         longitude: user?.birthProfile?.longitude ?? 0,
@@ -262,73 +231,65 @@ export default function BirthInfoScreen() {
                 <TextInput
                   style={styles.input}
                   value={name}
-                  onChangeText={handleNameChange}
+                  onChangeText={t => setName(t.replace(/[^a-zA-Z\s]/g, ''))}
                   placeholder="Seeker"
                   placeholderTextColor={COLORS.textDim}
                   autoCapitalize="words"
                   onFocus={() => setNameFocused(true)}
                   onBlur={() => setNameFocused(false)}
-                  returnKeyType="next"
+                  returnKeyType="done"
                 />
               </View>
             </View>
 
             <View style={styles.divider} />
 
-            {/* BIRTH DATE */}
+            {/* BIRTH DATE — native picker */}
             <View style={styles.fieldWrap}>
               <View style={styles.fieldLabel}>
                 <Ionicons name="calendar-outline" size={14} color={COLORS.accent} />
                 <Text style={styles.fieldLabelText}>Birth Date</Text>
                 <Text style={styles.required}>*</Text>
               </View>
-              <View style={[styles.inputWrap, dateFocused && styles.inputWrapFocused, dateError ? styles.inputWrapError : null]}>
-                <TextInput
-                  style={styles.input}
-                  value={birthDate}
-                  onChangeText={handleDateChange}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={COLORS.textDim}
-                  keyboardType="numeric"
-                  onFocus={() => setDateFocused(true)}
-                  onBlur={() => setDateFocused(false)}
-                  returnKeyType="next"
-                  maxLength={10}
-                />
-              </View>
-              {dateError
-                ? <Text style={styles.errorHint}>{dateError}</Text>
-                : <Text style={styles.hint}>Required for planetary calculations</Text>
-              }
+              <Pressable
+                style={[styles.inputWrap, styles.pickerRow, !dateObj && styles.inputWrapEmpty]}
+                onPress={() => setShowDatePicker(true)}
+              >
+                <Text style={[styles.pickerValueText, !dateObj && styles.pickerPlaceholderText]}>
+                  {dateObj ? formatDisplayDate(dateObj) : 'Select birth date'}
+                </Text>
+                <Ionicons name="calendar" size={16} color={dateObj ? COLORS.accent : COLORS.textDim} style={styles.pickerIcon} />
+              </Pressable>
+              {!dateObj && (
+                <Text style={styles.hint}>Required for planetary calculations</Text>
+              )}
             </View>
 
             <View style={styles.divider} />
 
-            {/* BIRTH TIME */}
+            {/* BIRTH TIME — native picker */}
             <View style={styles.fieldWrap}>
               <View style={styles.fieldLabel}>
                 <Ionicons name="time-outline" size={14} color={COLORS.accent} />
                 <Text style={styles.fieldLabelText}>Birth Time</Text>
                 <Text style={styles.optional}>(optional)</Text>
               </View>
-              <View style={[styles.inputWrap, timeFocused && styles.inputWrapFocused, timeError ? styles.inputWrapError : null]}>
-                <TextInput
-                  style={styles.input}
-                  value={birthTime}
-                  onChangeText={handleTimeChange}
-                  placeholder="HH:MM  (e.g. 14:30)"
-                  placeholderTextColor={COLORS.textDim}
-                  keyboardType="numeric"
-                  onFocus={() => setTimeFocused(true)}
-                  onBlur={() => setTimeFocused(false)}
-                  returnKeyType="next"
-                  maxLength={5}
-                />
-              </View>
-              {timeError
-                ? <Text style={styles.errorHint}>{timeError}</Text>
-                : <Text style={styles.hint}>Optional — adds natal chart accuracy</Text>
-              }
+              <Pressable
+                style={[styles.inputWrap, styles.pickerRow]}
+                onPress={() => setShowTimePicker(true)}
+              >
+                <Text style={[styles.pickerValueText, !timeObj && styles.pickerPlaceholderText]}>
+                  {timeObj ? formatDisplayTime(timeObj) : 'Select birth time'}
+                </Text>
+                <Ionicons name="time" size={16} color={timeObj ? COLORS.accent : COLORS.textDim} style={styles.pickerIcon} />
+              </Pressable>
+              {timeObj ? (
+                <Pressable onPress={() => setTimeObj(null)} hitSlop={8}>
+                  <Text style={styles.clearText}>Clear time</Text>
+                </Pressable>
+              ) : (
+                <Text style={styles.hint}>Optional — adds natal chart accuracy</Text>
+              )}
             </View>
 
             <View style={styles.divider} />
@@ -347,18 +308,14 @@ export default function BirthInfoScreen() {
                   setShowCityPicker(true);
                 }}
               >
-                <Text style={[styles.input, city ? styles.pickerValue : styles.pickerPlaceholder]}>
+                <Text style={[styles.pickerValueText, !city && styles.pickerPlaceholderText]}>
                   {city || 'Select city'}
                 </Text>
-                <Ionicons name="chevron-down" size={16} color={COLORS.textDim} style={styles.pickerChevron} />
+                <Ionicons name="chevron-down" size={16} color={COLORS.textDim} style={styles.pickerIcon} />
               </Pressable>
               {city ? (
-                <Pressable
-                  style={styles.clearCity}
-                  onPress={() => setCity('')}
-                  hitSlop={8}
-                >
-                  <Text style={styles.clearCityText}>Clear</Text>
+                <Pressable onPress={() => setCity('')} hitSlop={8}>
+                  <Text style={styles.clearText}>Clear city</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -380,6 +337,47 @@ export default function BirthInfoScreen() {
           />
         </Animated.View>
       </KeyboardAwareScrollView>
+
+      {/* Native Date Picker */}
+      {Platform.OS !== 'web' && (
+        <DatePicker
+          modal
+          open={showDatePicker}
+          date={dateObj ?? new Date(2000, 0, 1)}
+          mode="date"
+          maximumDate={new Date()}
+          title="Select Birth Date"
+          confirmText="Confirm"
+          cancelText="Cancel"
+          theme="dark"
+          onConfirm={(date) => {
+            setShowDatePicker(false);
+            setDateObj(date);
+            Haptics.selectionAsync();
+          }}
+          onCancel={() => setShowDatePicker(false)}
+        />
+      )}
+
+      {/* Native Time Picker */}
+      {Platform.OS !== 'web' && (
+        <DatePicker
+          modal
+          open={showTimePicker}
+          date={timeObj ?? new Date()}
+          mode="time"
+          title="Select Birth Time"
+          confirmText="Confirm"
+          cancelText="Cancel"
+          theme="dark"
+          onConfirm={(date) => {
+            setShowTimePicker(false);
+            setTimeObj(date);
+            Haptics.selectionAsync();
+          }}
+          onCancel={() => setShowTimePicker(false)}
+        />
+      )}
 
       <CityPickerModal
         visible={showCityPicker}
@@ -464,11 +462,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  inputWrapFocused: {
-    borderColor: COLORS.accent + '70',
-  },
-  inputWrapError: {
-    borderColor: '#FF5E5E60',
+  inputWrapEmpty: {
+    borderColor: COLORS.border,
   },
   input: {
     paddingHorizontal: 14,
@@ -477,50 +472,41 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: COLORS.text,
   },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  pickerValueText: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.text,
+    flex: 1,
+  },
+  pickerPlaceholderText: {
+    color: COLORS.textDim,
+  },
+  pickerIcon: {
+    marginLeft: 8,
+  },
+  clearText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.accent,
+    marginTop: -2,
+  },
   hint: {
     fontSize: 11,
     fontFamily: 'Inter_400Regular',
     color: COLORS.textDim,
     marginTop: -2,
   },
-  errorHint: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: '#FF5E5E',
-    marginTop: -2,
-  },
   divider: {
     height: 1,
     backgroundColor: COLORS.separator,
     marginVertical: 6,
-  },
-  pickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  pickerValue: {
-    flex: 1,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-  },
-  pickerPlaceholder: {
-    flex: 1,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    color: COLORS.textDim,
-  },
-  pickerChevron: {
-    marginRight: 14,
-  },
-  clearCity: {
-    alignSelf: 'flex-start',
-    marginTop: -4,
-  },
-  clearCityText: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.accent,
   },
   infoCard: {
     flexDirection: 'row',
