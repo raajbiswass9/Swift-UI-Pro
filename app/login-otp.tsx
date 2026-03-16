@@ -18,13 +18,13 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CosmicBackground } from '@/components/CosmicBackground';
 import { useApp } from '@/context/AppContext';
-import { apiPost } from '@/lib/api';
+import { apiPost, apiGet, ApiProfile } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
 
 const OTP_LENGTH = 5;
 
 export default function LoginOtpScreen() {
-  const { pendingEmail, completeLogin } = useApp();
+  const { pendingEmail, completeLogin, storeApiProfile } = useApp();
   const insets = useSafeAreaInsets();
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
@@ -46,12 +46,22 @@ export default function LoginOtpScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      const response = await apiPost<{ success: boolean; data: string }>(
+      const verifyRes = await apiPost<{ success: boolean; data: string }>(
         '/api/v1/auth/login/verify',
         { email: pendingEmail, code: otp.trim() }
       );
-      const token = response.data;
+      const token = verifyRes.data;
+
       await completeLogin(pendingEmail, token);
+
+      const profileRes = await apiGet<{ success: boolean; data: ApiProfile }>(
+        '/api/v1/users/me',
+        token
+      );
+      if (profileRes.success && profileRes.data) {
+        await storeApiProfile(profileRes.data);
+      }
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/init');
     } catch (err: any) {
