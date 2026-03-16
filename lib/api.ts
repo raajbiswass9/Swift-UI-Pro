@@ -138,6 +138,31 @@ export async function apiPost<T = any>(
   return json;
 }
 
+// --- City list with module-level cache ---
+let _citiesCache: string[] | null = null;
+let _citiesFetch: Promise<string[]> | null = null;
+
+function titleCase(s: string): string {
+  return s.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+}
+
+export async function getCities(): Promise<string[]> {
+  if (_citiesCache) return _citiesCache;
+  if (!_citiesFetch) {
+    _citiesFetch = apiGet<{ success: boolean; data: string[] }>('/api/v1/astrology/cities')
+      .then(res => {
+        const cities = (res.data || []).map(titleCase).sort();
+        _citiesCache = cities;
+        return cities;
+      })
+      .catch(() => {
+        _citiesFetch = null;
+        return [];
+      });
+  }
+  return _citiesFetch;
+}
+
 export async function apiGet<T = any>(path: string, token?: string): Promise<T> {
   const resolvedToken = token ?? (await getAuthToken());
   const headers: Record<string, string> = {};

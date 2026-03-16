@@ -8,6 +8,7 @@ import {
   Modal,
   TextInput,
   FlatList,
+  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -19,6 +20,7 @@ import { CosmicBackground } from '@/components/CosmicBackground';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { WheelPicker, PICKER_HEIGHT } from '@/components/WheelPicker';
 import { useApp } from '@/context/AppContext';
+import { getCities } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -30,23 +32,6 @@ const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, 
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const PERIODS = ['AM', 'PM'];
 
-const WORLD_CITIES = [
-  'Abu Dhabi', 'Amsterdam', 'Ankara', 'Athens', 'Atlanta', 'Auckland',
-  'Baghdad', 'Bangkok', 'Barcelona', 'Beijing', 'Beirut', 'Berlin',
-  'Bogotá', 'Brussels', 'Buenos Aires', 'Cairo', 'Calgary', 'Casablanca',
-  'Chennai', 'Chicago', 'Colombo', 'Copenhagen', 'Dallas', 'Delhi',
-  'Dhaka', 'Dubai', 'Dublin', 'Edinburgh', 'Frankfurt', 'Geneva',
-  'Hanoi', 'Helsinki', 'Hong Kong', 'Houston', 'Istanbul', 'Jakarta',
-  'Johannesburg', 'Kabul', 'Karachi', 'Kathmandu', 'Kiev', 'Kolkata',
-  'Kuala Lumpur', 'Kuwait City', 'Lagos', 'Lahore', 'Lima', 'Lisbon',
-  'London', 'Los Angeles', 'Luxembourg', 'Madrid', 'Manama', 'Manila',
-  'Melbourne', 'Mexico City', 'Miami', 'Milan', 'Minneapolis', 'Montreal',
-  'Moscow', 'Mumbai', 'Muscat', 'Nairobi', 'New York', 'Oslo', 'Ottawa',
-  'Paris', 'Perth', 'Prague', 'Riyadh', 'Rome', 'San Francisco',
-  'Santiago', 'São Paulo', 'Seattle', 'Seoul', 'Shanghai', 'Singapore',
-  'Sofia', 'Stockholm', 'Sydney', 'Taipei', 'Tehran', 'Tel Aviv',
-  'Tokyo', 'Toronto', 'Vancouver', 'Vienna', 'Warsaw', 'Washington DC', 'Zurich',
-].sort();
 
 function getDaysInMonth(monthIdx: number, yearIdx: number): string[] {
   const year = START_YEAR + yearIdx;
@@ -103,9 +88,21 @@ function CityPickerModal({
 }) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
+  const [cities, setCities] = useState<string[]>([]);
+  const [loadingCities, setLoadingCities] = useState(false);
+
+  React.useEffect(() => {
+    if (!visible) return;
+    setLoadingCities(true);
+    getCities().then(list => {
+      setCities(list);
+      setLoadingCities(false);
+    });
+  }, [visible]);
+
   const filtered = query.trim()
-    ? WORLD_CITIES.filter(c => c.toLowerCase().includes(query.toLowerCase()))
-    : WORLD_CITIES;
+    ? cities.filter(c => c.toLowerCase().includes(query.toLowerCase()))
+    : cities;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -139,36 +136,43 @@ function CityPickerModal({
                 </Pressable>
               )}
             </View>
-            <FlatList
-              data={filtered}
-              keyExtractor={item => item}
-              style={styles.cityList}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => {
-                const isSelected = item === current;
-                return (
-                  <Pressable
-                    style={styles.cityRow}
-                    onPress={() => { onSelect(item); Haptics.selectionAsync(); onClose(); }}
-                  >
-                    <Ionicons
-                      name={isSelected ? 'location' : 'location-outline'}
-                      size={16}
-                      color={isSelected ? COLORS.accent : COLORS.textDim}
-                    />
-                    <Text style={[styles.cityName, isSelected && styles.cityNameActive]}>{item}</Text>
-                    {isSelected && <Ionicons name="checkmark" size={16} color={COLORS.accent} />}
-                  </Pressable>
-                );
-              }}
-              ItemSeparatorComponent={() => <View style={styles.citySep} />}
-              ListEmptyComponent={
-                <View style={styles.cityEmpty}>
-                  <Text style={styles.cityEmptyText}>No cities found</Text>
-                </View>
-              }
-            />
+            {loadingCities ? (
+              <View style={styles.cityEmpty}>
+                <ActivityIndicator size="small" color={COLORS.accent} />
+                <Text style={[styles.cityEmptyText, { marginTop: 8 }]}>Loading cities…</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={filtered}
+                keyExtractor={item => item}
+                style={styles.cityList}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const isSelected = item === current;
+                  return (
+                    <Pressable
+                      style={styles.cityRow}
+                      onPress={() => { onSelect(item); Haptics.selectionAsync(); onClose(); }}
+                    >
+                      <Ionicons
+                        name={isSelected ? 'location' : 'location-outline'}
+                        size={16}
+                        color={isSelected ? COLORS.accent : COLORS.textDim}
+                      />
+                      <Text style={[styles.cityName, isSelected && styles.cityNameActive]}>{item}</Text>
+                      {isSelected && <Ionicons name="checkmark" size={16} color={COLORS.accent} />}
+                    </Pressable>
+                  );
+                }}
+                ItemSeparatorComponent={() => <View style={styles.citySep} />}
+                ListEmptyComponent={
+                  <View style={styles.cityEmpty}>
+                    <Text style={styles.cityEmptyText}>No cities found</Text>
+                  </View>
+                }
+              />
+            )}
           </View>
         </Pressable>
       </Pressable>

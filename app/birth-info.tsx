@@ -22,7 +22,7 @@ import { CosmicBackground } from '@/components/CosmicBackground';
 import { CosmicCard } from '@/components/CosmicCard';
 import { WheelPicker, PICKER_HEIGHT } from '@/components/WheelPicker';
 import { useApp } from '@/context/AppContext';
-import { apiPost, ApiProfile } from '@/lib/api';
+import { apiPost, ApiProfile, getCities } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
 
 const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -40,23 +40,6 @@ const GENDER_OPTIONS: { value: Gender; label: string; icon: string }[] = [
   { value: 'other',  label: 'Other',  icon: 'planet-outline' },
 ];
 
-const CITIES = [
-  'Abu Dhabi', 'Amsterdam', 'Ankara', 'Athens', 'Atlanta', 'Auckland',
-  'Baghdad', 'Bangkok', 'Barcelona', 'Beijing', 'Beirut', 'Berlin',
-  'Bogotá', 'Brussels', 'Buenos Aires', 'Cairo', 'Calgary', 'Casablanca',
-  'Chennai', 'Chicago', 'Colombo', 'Copenhagen', 'Dallas', 'Delhi',
-  'Dhaka', 'Dubai', 'Dublin', 'Edinburgh', 'Frankfurt', 'Geneva',
-  'Hanoi', 'Helsinki', 'Hong Kong', 'Houston', 'Istanbul', 'Jakarta',
-  'Johannesburg', 'Kabul', 'Karachi', 'Kathmandu', 'Kiev', 'Kolkata',
-  'Kuala Lumpur', 'Kuwait City', 'Lagos', 'Lahore', 'Lima', 'Lisbon',
-  'London', 'Los Angeles', 'Luxembourg', 'Madrid', 'Manama', 'Manila',
-  'Melbourne', 'Mexico City', 'Miami', 'Milan', 'Minneapolis', 'Montreal',
-  'Moscow', 'Mumbai', 'Muscat', 'Nairobi', 'New York', 'Oslo', 'Ottawa',
-  'Paris', 'Perth', 'Prague', 'Riyadh', 'Rome', 'San Francisco',
-  'Santiago', 'São Paulo', 'Seattle', 'Seoul', 'Shanghai', 'Singapore',
-  'Sofia', 'Stockholm', 'Sydney', 'Taipei', 'Tehran', 'Tel Aviv',
-  'Tokyo', 'Toronto', 'Vancouver', 'Vienna', 'Warsaw', 'Washington DC', 'Zurich',
-].sort();
 
 function getDaysInMonth(monthIdx: number, yearIdx: number): string[] {
   const year = START_YEAR + yearIdx;
@@ -126,9 +109,21 @@ function CityPickerModal({
 }) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
+  const [cities, setCities] = useState<string[]>([]);
+  const [loadingCities, setLoadingCities] = useState(false);
+
+  React.useEffect(() => {
+    if (!visible) return;
+    setLoadingCities(true);
+    getCities().then(list => {
+      setCities(list);
+      setLoadingCities(false);
+    });
+  }, [visible]);
+
   const filtered = query.trim()
-    ? CITIES.filter(c => c.toLowerCase().includes(query.toLowerCase()))
-    : CITIES;
+    ? cities.filter(c => c.toLowerCase().includes(query.toLowerCase()))
+    : cities;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -159,35 +154,42 @@ function CityPickerModal({
                 </Pressable>
               )}
             </View>
-            <FlatList
-              data={filtered}
-              keyExtractor={item => item}
-              style={pickerStyles.cityList}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <Pressable
-                  style={pickerStyles.cityRow}
-                  onPress={() => { onSelect(item); Haptics.selectionAsync(); onClose(); }}
-                >
-                  <Ionicons
-                    name={item === current ? 'location' : 'location-outline'}
-                    size={16}
-                    color={item === current ? COLORS.accent : COLORS.textDim}
-                  />
-                  <Text style={[pickerStyles.cityName, item === current && pickerStyles.cityNameActive]}>
-                    {item}
-                  </Text>
-                  {item === current && <Ionicons name="checkmark" size={16} color={COLORS.accent} />}
-                </Pressable>
-              )}
-              ItemSeparatorComponent={() => <View style={pickerStyles.sep} />}
-              ListEmptyComponent={
-                <View style={pickerStyles.empty}>
-                  <Text style={pickerStyles.emptyText}>No cities found</Text>
-                </View>
-              }
-            />
+            {loadingCities ? (
+              <View style={pickerStyles.empty}>
+                <ActivityIndicator size="small" color={COLORS.accent} />
+                <Text style={[pickerStyles.emptyText, { marginTop: 8 }]}>Loading cities…</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={filtered}
+                keyExtractor={item => item}
+                style={pickerStyles.cityList}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => (
+                  <Pressable
+                    style={pickerStyles.cityRow}
+                    onPress={() => { onSelect(item); Haptics.selectionAsync(); onClose(); }}
+                  >
+                    <Ionicons
+                      name={item === current ? 'location' : 'location-outline'}
+                      size={16}
+                      color={item === current ? COLORS.accent : COLORS.textDim}
+                    />
+                    <Text style={[pickerStyles.cityName, item === current && pickerStyles.cityNameActive]}>
+                      {item}
+                    </Text>
+                    {item === current && <Ionicons name="checkmark" size={16} color={COLORS.accent} />}
+                  </Pressable>
+                )}
+                ItemSeparatorComponent={() => <View style={pickerStyles.sep} />}
+                ListEmptyComponent={
+                  <View style={pickerStyles.empty}>
+                    <Text style={pickerStyles.emptyText}>No cities found</Text>
+                  </View>
+                }
+              />
+            )}
           </View>
         </Pressable>
       </Pressable>
