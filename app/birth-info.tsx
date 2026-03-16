@@ -9,6 +9,7 @@ import {
   Platform,
   Modal,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,11 +17,12 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CosmicBackground } from '@/components/CosmicBackground';
-import { PrimaryButton } from '@/components/PrimaryButton';
 import { CosmicCard } from '@/components/CosmicCard';
 import { WheelPicker, PICKER_HEIGHT } from '@/components/WheelPicker';
 import { useApp } from '@/context/AppContext';
+import { apiPost } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
 
 const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -30,6 +32,13 @@ const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => String
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, ' '));
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const PERIODS = ['AM', 'PM'];
+
+type Gender = 'male' | 'female' | 'other';
+const GENDER_OPTIONS: { value: Gender; label: string; icon: string }[] = [
+  { value: 'male',   label: 'Male',   icon: 'male-outline' },
+  { value: 'female', label: 'Female', icon: 'female-outline' },
+  { value: 'other',  label: 'Other',  icon: 'planet-outline' },
+];
 
 const CITIES = [
   'Abu Dhabi', 'Amsterdam', 'Ankara', 'Athens', 'Atlanta', 'Auckland',
@@ -82,23 +91,35 @@ function parseSavedTime(s: string | undefined) {
   };
 }
 
-function formatStorageDate(mi: number, di: number, yi: number): string {
+function formatDateForApi(mi: number, di: number, yi: number): string {
   return `${START_YEAR + yi}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`;
 }
 
-function formatStorageTime(hi: number, mi: number, pi: number): string {
+function formatTimeForApi(hi: number, mi: number, pi: number): string {
+  const h12 = hi + 1;
+  const h24 = pi === 0 ? (h12 === 12 ? 0 : h12) : (h12 === 12 ? 12 : h12 + 12);
+  return `${String(h24).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00`;
+}
+
+function formatTimeForStorage(hi: number, mi: number, pi: number): string {
   const h12 = hi + 1;
   const h24 = pi === 0 ? (h12 === 12 ? 0 : h12) : (h12 === 12 ? 12 : h12 + 12);
   return `${String(h24).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
+function formatDateForStorage(mi: number, di: number, yi: number): string {
+  return `${START_YEAR + yi}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`;
+}
+
 function CityPickerModal({
   visible,
+  title,
   current,
   onSelect,
   onClose,
 }: {
   visible: boolean;
+  title: string;
   current: string;
   onSelect: (city: string) => void;
   onClose: () => void;
@@ -113,13 +134,10 @@ function CityPickerModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={pickerStyles.overlay} onPress={onClose}>
         <Pressable style={[pickerStyles.sheet, { paddingBottom: insets.bottom + 16 }]} onPress={() => {}}>
-          {Platform.OS === 'ios' && (
-            <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-          )}
           <View style={pickerStyles.content}>
             <View style={pickerStyles.handle} />
             <View style={pickerStyles.cityHeader}>
-              <Text style={pickerStyles.cityTitle}>Select City</Text>
+              <Text style={pickerStyles.cityTitle}>{title}</Text>
               <Pressable onPress={onClose} hitSlop={10}>
                 <Ionicons name="close" size={22} color={COLORS.textSecondary} />
               </Pressable>
@@ -178,26 +196,29 @@ function CityPickerModal({
 }
 
 export default function BirthInfoScreen() {
-  const { user, setUser, setHasOnboarded } = useApp();
+  const { user, setUser, setHasOnboarded, userEmail } = useApp();
   const insets = useSafeAreaInsets();
 
   const initDate = parseSavedDate(user?.birthProfile?.date);
   const initTime = parseSavedTime(user?.birthProfile?.time);
 
   const [name, setName] = useState(user?.name || '');
+  const [gender, setGender] = useState<Gender>('male');
   const [monthIdx, setMonthIdx] = useState(initDate.monthIdx);
   const [dayIdx, setDayIdx] = useState(initDate.dayIdx);
   const [yearIdx, setYearIdx] = useState(initDate.yearIdx);
   const [hourIdx, setHourIdx] = useState(initTime.hourIdx);
   const [minuteIdx, setMinuteIdx] = useState(initTime.minuteIdx);
   const [periodIdx, setPeriodIdx] = useState(initTime.periodIdx);
-  const [city, setCity] = useState(user?.birthProfile?.city || '');
-  const [showCityPicker, setShowCityPicker] = useState(false);
+  const [birthCity, setBirthCity] = useState(user?.birthProfile?.city || '');
+  const [currentCity, setCurrentCity] = useState('');
+  const [showBirthCityPicker, setShowBirthCityPicker] = useState(false);
+  const [showCurrentCityPicker, setShowCurrentCityPicker] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [nameFocused, setNameFocused] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
-
   const days = getDaysInMonth(monthIdx, yearIdx);
 
   const handleMonthChange = useCallback((idx: number) => {
@@ -213,35 +234,56 @@ export default function BirthInfoScreen() {
   }, [monthIdx, dayIdx]);
 
   const handleSave = async () => {
+    if (!name.trim()) return;
+    setApiError(null);
     setLoading(true);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await setUser({
-      ...(user as any),
-      name: name.trim() || 'Seeker',
-      birthProfile: {
-        date: formatStorageDate(monthIdx, dayIdx, yearIdx),
-        time: formatStorageTime(hourIdx, minuteIdx, periodIdx),
-        city: city.trim(),
-        latitude: user?.birthProfile?.latitude ?? 0,
-        longitude: user?.birthProfile?.longitude ?? 0,
-        timezone: user?.birthProfile?.timezone ?? null,
-      },
-    });
-    await setHasOnboarded(true);
-    setLoading(false);
-    if (router.canGoBack()) {
-      router.back();
-    } else {
+
+    const dateOfBirth = formatDateForApi(monthIdx, dayIdx, yearIdx);
+    const timeOfBirth = formatTimeForApi(hourIdx, minuteIdx, periodIdx);
+
+    try {
+      await apiPost('/api/v1/users/me/complete-profile', {
+        email: userEmail || '',
+        name: name.trim(),
+        gender,
+        dateOfBirth,
+        timeOfBirth,
+        birthCity: birthCity.trim() || 'Unknown',
+        currentCity: currentCity.trim() || birthCity.trim() || 'Unknown',
+      });
+
+      await setUser({
+        ...(user as any),
+        name: name.trim(),
+        birthProfile: {
+          date: formatDateForStorage(monthIdx, dayIdx, yearIdx),
+          time: formatTimeForStorage(hourIdx, minuteIdx, periodIdx),
+          city: birthCity.trim(),
+          latitude: user?.birthProfile?.latitude ?? 0,
+          longitude: user?.birthProfile?.longitude ?? 0,
+          timezone: user?.birthProfile?.timezone ?? null,
+        },
+      });
+      await setHasOnboarded(true);
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/(tabs)');
+    } catch (err: any) {
+      setApiError(err.message || 'Something went wrong. Please try again.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setLoading(false);
     }
   };
+
+  const canSave = name.trim().length > 0 && !loading;
 
   return (
     <CosmicBackground>
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPadding + 16, paddingBottom: insets.bottom + 80 },
+          { paddingTop: topPadding + 16, paddingBottom: insets.bottom + 100 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -256,7 +298,7 @@ export default function BirthInfoScreen() {
         <Animated.View entering={FadeInDown.delay(80).springify()} style={styles.titleSection}>
           <Text style={styles.title}>Your Cosmic{'\n'}Blueprint</Text>
           <Text style={styles.subtitle}>
-            Birth data unlocks personalized planetary alignments for your intentions.
+            Fill in your details to unlock personalized planetary alignments.
           </Text>
         </Animated.View>
 
@@ -266,14 +308,14 @@ export default function BirthInfoScreen() {
           <CosmicCard style={styles.card} glowColor={COLORS.accent}>
             <View style={styles.fieldLabel}>
               <Ionicons name="person-outline" size={14} color={COLORS.accent} />
-              <Text style={styles.fieldLabelText}>Your Name</Text>
+              <Text style={styles.fieldLabelText}>Full Name <Text style={styles.required}>*</Text></Text>
             </View>
             <View style={[styles.inputWrap, nameFocused && styles.inputFocused]}>
               <TextInput
                 style={styles.input}
                 value={name}
-                onChangeText={t => setName(t.replace(/[^a-zA-Z\s]/g, ''))}
-                placeholder="Seeker"
+                onChangeText={setName}
+                placeholder="Your name"
                 placeholderTextColor={COLORS.textDim}
                 autoCapitalize="words"
                 onFocus={() => setNameFocused(true)}
@@ -283,11 +325,46 @@ export default function BirthInfoScreen() {
             </View>
           </CosmicCard>
 
+          {/* GENDER */}
+          <CosmicCard style={styles.card} glowColor={COLORS.accent}>
+            <View style={styles.fieldLabel}>
+              <Ionicons name="planet-outline" size={14} color={COLORS.accent} />
+              <Text style={styles.fieldLabelText}>Gender <Text style={styles.required}>*</Text></Text>
+            </View>
+            <View style={styles.genderRow}>
+              {GENDER_OPTIONS.map(opt => {
+                const active = gender === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    style={[styles.genderBtn, active && styles.genderBtnActive]}
+                    onPress={() => { setGender(opt.value); Haptics.selectionAsync(); }}
+                  >
+                    {active && (
+                      <LinearGradient
+                        colors={[COLORS.accent + '40', COLORS.accent + '18']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                    )}
+                    <Ionicons
+                      name={opt.icon as any}
+                      size={18}
+                      color={active ? COLORS.accentLight : COLORS.textDim}
+                    />
+                    <Text style={[styles.genderLabel, active && styles.genderLabelActive]}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </CosmicCard>
+
           {/* BIRTH DATE */}
           <CosmicCard style={styles.card} glowColor={COLORS.accent}>
             <View style={styles.fieldLabel}>
               <Ionicons name="calendar-outline" size={14} color={COLORS.accent} />
-              <Text style={styles.fieldLabelText}>Birth Date <Text style={styles.required}>*</Text></Text>
+              <Text style={styles.fieldLabelText}>Date of Birth <Text style={styles.required}>*</Text></Text>
             </View>
             <View style={styles.pickerHeaders}>
               <Text style={[styles.colHeader, { flex: 3 }]}>Month</Text>
@@ -314,7 +391,7 @@ export default function BirthInfoScreen() {
             <View style={styles.fieldLabel}>
               <Ionicons name="time-outline" size={14} color={COLORS.accent} />
               <Text style={styles.fieldLabelText}>
-                Birth Time <Text style={styles.optional}>(optional)</Text>
+                Time of Birth <Text style={styles.optional}>(optional)</Text>
               </Text>
             </View>
             <View style={styles.pickerHeaders}>
@@ -331,24 +408,47 @@ export default function BirthInfoScreen() {
             </View>
           </CosmicCard>
 
-          {/* CITY */}
+          {/* BIRTH CITY */}
           <CosmicCard style={styles.card} glowColor={COLORS.accent}>
             <View style={styles.fieldLabel}>
               <Ionicons name="location-outline" size={14} color={COLORS.accent} />
               <Text style={styles.fieldLabelText}>
-                Birth Location <Text style={styles.optional}>(optional)</Text>
+                Birth City <Text style={styles.optional}>(optional)</Text>
               </Text>
             </View>
             <Pressable
               style={styles.cityBtn}
               onPress={() => {
-                setShowCityPicker(true);
+                setShowBirthCityPicker(true);
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               }}
             >
               <Ionicons name="globe-outline" size={16} color={COLORS.accent} />
-              <Text style={[styles.cityBtnText, !city && styles.cityBtnPlaceholder]}>
-                {city || 'Select your city'}
+              <Text style={[styles.cityBtnText, !birthCity && styles.cityBtnPlaceholder]}>
+                {birthCity || 'Select your birth city'}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={COLORS.textDim} />
+            </Pressable>
+          </CosmicCard>
+
+          {/* CURRENT CITY */}
+          <CosmicCard style={styles.card} glowColor={COLORS.accent}>
+            <View style={styles.fieldLabel}>
+              <Ionicons name="navigate-outline" size={14} color={COLORS.accent} />
+              <Text style={styles.fieldLabelText}>
+                Current City <Text style={styles.optional}>(optional)</Text>
+              </Text>
+            </View>
+            <Pressable
+              style={styles.cityBtn}
+              onPress={() => {
+                setShowCurrentCityPicker(true);
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              }}
+            >
+              <Ionicons name="map-outline" size={16} color={COLORS.accent} />
+              <Text style={[styles.cityBtnText, !currentCity && styles.cityBtnPlaceholder]}>
+                {currentCity || 'Select your current city'}
               </Text>
               <Ionicons name="chevron-down" size={14} color={COLORS.textDim} />
             </Pressable>
@@ -356,21 +456,56 @@ export default function BirthInfoScreen() {
 
         </Animated.View>
 
+        {apiError && (
+          <Animated.View entering={FadeInDown.duration(250)} style={styles.errorCard}>
+            <Ionicons name="alert-circle-outline" size={16} color="#FF5E5E" />
+            <Text style={styles.errorText}>{apiError}</Text>
+          </Animated.View>
+        )}
+
         <Animated.View entering={FadeInDown.delay(240).springify()} style={styles.infoCard}>
           <Ionicons name="lock-closed-outline" size={14} color={COLORS.textDim} />
-          <Text style={styles.infoText}>All data is stored locally on your device and never shared.</Text>
+          <Text style={styles.infoText}>All data is stored securely and never shared.</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.btnWrap}>
-          <PrimaryButton onPress={handleSave} label="Enter the Cosmos" loading={loading} />
+          <Pressable
+            style={[styles.btn, !canSave && styles.btnDisabled]}
+            onPress={handleSave}
+            disabled={!canSave}
+          >
+            <LinearGradient
+              colors={canSave ? [COLORS.accent, '#5a52c8'] : ['rgba(123,111,240,0.3)', 'rgba(100,90,200,0.3)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.btnGradient}
+            >
+              {loading ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <>
+                  <Text style={styles.btnText}>Enter the Cosmos</Text>
+                  <Ionicons name="arrow-forward" size={18} color={canSave ? '#fff' : COLORS.textDim} />
+                </>
+              )}
+            </LinearGradient>
+          </Pressable>
         </Animated.View>
       </ScrollView>
 
       <CityPickerModal
-        visible={showCityPicker}
-        current={city}
-        onSelect={setCity}
-        onClose={() => setShowCityPicker(false)}
+        visible={showBirthCityPicker}
+        title="Birth City"
+        current={birthCity}
+        onSelect={setBirthCity}
+        onClose={() => setShowBirthCityPicker(false)}
+      />
+      <CityPickerModal
+        visible={showCurrentCityPicker}
+        title="Current City"
+        current={currentCity}
+        onSelect={setCurrentCity}
+        onClose={() => setShowCurrentCityPicker(false)}
       />
     </CosmicBackground>
   );
@@ -414,6 +549,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 13,
     fontSize: 15, fontFamily: 'Inter_400Regular', color: COLORS.text,
   },
+  genderRow: { flexDirection: 'row', gap: 8 },
+  genderBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, paddingVertical: 12, borderRadius: 12, overflow: 'hidden',
+    borderWidth: 1, borderColor: COLORS.cardBorder,
+    backgroundColor: COLORS.card,
+  },
+  genderBtnActive: { borderColor: COLORS.accent + '60' },
+  genderLabel: {
+    fontSize: 13, fontFamily: 'Inter_500Medium', color: COLORS.textDim,
+  },
+  genderLabelActive: { color: COLORS.accentLight, fontFamily: 'Inter_600SemiBold' },
   pickerHeaders: {
     flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 4,
   },
@@ -433,6 +580,13 @@ const styles = StyleSheet.create({
   },
   cityBtnText: { flex: 1, fontSize: 15, fontFamily: 'Inter_400Regular', color: COLORS.text },
   cityBtnPlaceholder: { color: COLORS.textDim },
+  errorCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    marginTop: 12, padding: 12, borderRadius: 12,
+    backgroundColor: 'rgba(255,94,94,0.08)',
+    borderWidth: 1, borderColor: 'rgba(255,94,94,0.25)',
+  },
+  errorText: { fontSize: 13, fontFamily: 'Inter_400Regular', color: '#FF5E5E', flex: 1 },
   infoCard: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     marginTop: 16, padding: 12, borderRadius: 12,
@@ -443,6 +597,15 @@ const styles = StyleSheet.create({
     color: COLORS.textDim, flex: 1, lineHeight: 18,
   },
   btnWrap: { marginTop: 24 },
+  btn: { borderRadius: 16, overflow: 'hidden' },
+  btnDisabled: { opacity: 0.6 },
+  btnGradient: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 18, paddingHorizontal: 28, gap: 8,
+  },
+  btnText: {
+    fontSize: 17, fontFamily: 'Inter_600SemiBold', color: '#fff', letterSpacing: 0.2,
+  },
 });
 
 const pickerStyles = StyleSheet.create({
