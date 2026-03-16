@@ -234,7 +234,7 @@ export default function BirthInfoScreen() {
   }, [monthIdx, dayIdx]);
 
   const handleSave = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || !birthCity.trim() || !currentCity.trim()) return;
     setApiError(null);
     setLoading(true);
 
@@ -250,8 +250,8 @@ export default function BirthInfoScreen() {
           gender,
           dateOfBirth,
           timeOfBirth,
-          birthCity: birthCity.trim() || 'Unknown',
-          currentCity: currentCity.trim() || birthCity.trim() || 'Unknown',
+          birthCity: birthCity.trim(),
+          currentCity: currentCity.trim(),
         }
       );
 
@@ -283,7 +283,7 @@ export default function BirthInfoScreen() {
     }
   };
 
-  const canSave = name.trim().length > 0 && !loading;
+  const canSave = name.trim().length > 0 && birthCity.trim().length > 0 && currentCity.trim().length > 0 && !loading;
 
   return (
     <CosmicBackground>
@@ -420,19 +420,19 @@ export default function BirthInfoScreen() {
             <View style={styles.fieldLabel}>
               <Ionicons name="location-outline" size={14} color={COLORS.accent} />
               <Text style={styles.fieldLabelText}>
-                Birth City <Text style={styles.optional}>(optional)</Text>
+                Birth City <Text style={styles.required}>*</Text>
               </Text>
             </View>
             <Pressable
-              style={styles.cityBtn}
+              style={[styles.cityBtn, !birthCity && styles.cityBtnRequired]}
               onPress={() => {
                 setShowBirthCityPicker(true);
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               }}
             >
-              <Ionicons name="globe-outline" size={16} color={COLORS.accent} />
+              <Ionicons name="globe-outline" size={16} color={birthCity ? COLORS.accent : '#FF5E5E'} />
               <Text style={[styles.cityBtnText, !birthCity && styles.cityBtnPlaceholder]}>
-                {birthCity || 'Select your birth city'}
+                {birthCity || 'Required — select birth city'}
               </Text>
               <Ionicons name="chevron-down" size={14} color={COLORS.textDim} />
             </Pressable>
@@ -443,19 +443,19 @@ export default function BirthInfoScreen() {
             <View style={styles.fieldLabel}>
               <Ionicons name="navigate-outline" size={14} color={COLORS.accent} />
               <Text style={styles.fieldLabelText}>
-                Current City <Text style={styles.optional}>(optional)</Text>
+                Current City <Text style={styles.required}>*</Text>
               </Text>
             </View>
             <Pressable
-              style={styles.cityBtn}
+              style={[styles.cityBtn, !currentCity && styles.cityBtnRequired]}
               onPress={() => {
                 setShowCurrentCityPicker(true);
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               }}
             >
-              <Ionicons name="map-outline" size={16} color={COLORS.accent} />
+              <Ionicons name="map-outline" size={16} color={currentCity ? COLORS.accent : '#FF5E5E'} />
               <Text style={[styles.cityBtnText, !currentCity && styles.cityBtnPlaceholder]}>
-                {currentCity || 'Select your current city'}
+                {currentCity || 'Required — select current city'}
               </Text>
               <Ionicons name="chevron-down" size={14} color={COLORS.textDim} />
             </Pressable>
@@ -587,6 +587,7 @@ const styles = StyleSheet.create({
   },
   cityBtnText: { flex: 1, fontSize: 15, fontFamily: 'Inter_400Regular', color: COLORS.text },
   cityBtnPlaceholder: { color: COLORS.textDim },
+  cityBtnRequired: { borderColor: 'rgba(255,94,94,0.4)', backgroundColor: 'rgba(255,94,94,0.05)' },
   errorCard: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     marginTop: 12, padding: 12, borderRadius: 12,
