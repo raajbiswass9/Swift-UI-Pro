@@ -37,6 +37,7 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Stack.Screen name="welcome" />
       <Stack.Screen name="birth-info" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="edit-birth-info" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="+not-found" />
     </Stack>
