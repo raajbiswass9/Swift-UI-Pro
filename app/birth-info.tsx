@@ -22,7 +22,7 @@ import { CosmicBackground } from '@/components/CosmicBackground';
 import { CosmicCard } from '@/components/CosmicCard';
 import { WheelPicker, PICKER_HEIGHT } from '@/components/WheelPicker';
 import { useApp } from '@/context/AppContext';
-import { apiPost } from '@/lib/api';
+import { apiPost, ApiProfile } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
 
 const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -196,7 +196,7 @@ function CityPickerModal({
 }
 
 export default function BirthInfoScreen() {
-  const { user, setUser, setHasOnboarded, userEmail } = useApp();
+  const { user, setUser, setHasOnboarded, storeApiProfile, userEmail } = useApp();
   const insets = useSafeAreaInsets();
 
   const initDate = parseSavedDate(user?.birthProfile?.date);
@@ -242,15 +242,22 @@ export default function BirthInfoScreen() {
     const timeOfBirth = formatTimeForApi(hourIdx, minuteIdx, periodIdx);
 
     try {
-      await apiPost('/api/v1/users/me/complete-profile', {
-        email: userEmail || '',
-        name: name.trim(),
-        gender,
-        dateOfBirth,
-        timeOfBirth,
-        birthCity: birthCity.trim() || 'Unknown',
-        currentCity: currentCity.trim() || birthCity.trim() || 'Unknown',
-      });
+      const response = await apiPost<{ success: boolean; data: ApiProfile }>(
+        '/api/v1/users/me/complete-profile',
+        {
+          email: userEmail || '',
+          name: name.trim(),
+          gender,
+          dateOfBirth,
+          timeOfBirth,
+          birthCity: birthCity.trim() || 'Unknown',
+          currentCity: currentCity.trim() || birthCity.trim() || 'Unknown',
+        }
+      );
+
+      if (response.success && response.data) {
+        await storeApiProfile(response.data);
+      }
 
       await setUser({
         ...(user as any),

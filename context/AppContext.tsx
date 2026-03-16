@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { saveAuthToken } from '@/lib/api';
+import {
+  saveAuthToken,
+  saveApiProfile,
+  getApiProfile,
+  ApiProfile,
+} from '@/lib/api';
 import { Task, TaskPriority, User, CATEGORY_PLANET_MAP, transformApiTask } from '@/services/mockApi';
 import {
   requestNotificationPermissions,
@@ -13,6 +18,8 @@ import userDataJson from '@/mock-data/userData.json';
 interface AppContextValue {
   user: User | null;
   setUser: (user: User) => void;
+  apiProfile: ApiProfile | null;
+  storeApiProfile: (profile: ApiProfile) => Promise<void>;
   hasOnboarded: boolean;
   setHasOnboarded: (val: boolean) => void;
   isRegistered: boolean;
@@ -53,9 +60,7 @@ function getDefaultUser(): User {
 }
 
 function migrateUser(raw: any): User {
-  if (raw && raw.birthProfile) {
-    return raw as User;
-  }
+  if (raw && raw.birthProfile) return raw as User;
   const defaults = getDefaultUser();
   return {
     ...defaults,
@@ -73,6 +78,7 @@ function migrateUser(raw: any): User {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
+  const [apiProfile, setApiProfileState] = useState<ApiProfile | null>(null);
   const [hasOnboarded, setHasOnboardedState] = useState(false);
   const [isRegistered, setIsRegisteredState] = useState(false);
   const [userEmail, setUserEmailState] = useState<string | null>(null);
@@ -84,15 +90,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const [storedUser, storedTasks, storedOnboarded, storedNotif, storedRegistered, storedEmail] =
-          await Promise.all([
-            AsyncStorage.getItem(STORAGE_KEYS.user),
-            AsyncStorage.getItem(STORAGE_KEYS.tasks),
-            AsyncStorage.getItem(STORAGE_KEYS.onboarded),
-            AsyncStorage.getItem(STORAGE_KEYS.notifications),
-            AsyncStorage.getItem(STORAGE_KEYS.registered),
-            AsyncStorage.getItem(STORAGE_KEYS.email),
-          ]);
+        const [
+          storedUser, storedTasks, storedOnboarded,
+          storedNotif, storedRegistered, storedEmail,
+          loadedApiProfile,
+        ] = await Promise.all([
+          AsyncStorage.getItem(STORAGE_KEYS.user),
+          AsyncStorage.getItem(STORAGE_KEYS.tasks),
+          AsyncStorage.getItem(STORAGE_KEYS.onboarded),
+          AsyncStorage.getItem(STORAGE_KEYS.notifications),
+          AsyncStorage.getItem(STORAGE_KEYS.registered),
+          AsyncStorage.getItem(STORAGE_KEYS.email),
+          getApiProfile(),
+        ]);
 
         if (storedUser) {
           setUserState(migrateUser(JSON.parse(storedUser)));
@@ -112,6 +122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (storedNotif === 'true') setNotificationsEnabledState(true);
         if (storedRegistered === 'true') setIsRegisteredState(true);
         if (storedEmail) setUserEmailState(storedEmail);
+        if (loadedApiProfile) setApiProfileState(loadedApiProfile);
       } catch {
         const raw = tasksJson as any;
         const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : [];
@@ -140,9 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.setItem(STORAGE_KEYS.onboarded, val ? 'true' : 'false');
   };
 
-  const setPendingEmail = (email: string) => {
-    setPendingEmailState(email);
-  };
+  const setPendingEmail = (email: string) => setPendingEmailState(email);
 
   const completeRegistration = async (email: string, token: string) => {
     setIsRegisteredState(true);
@@ -152,6 +161,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       AsyncStorage.setItem(STORAGE_KEYS.email, email),
       saveAuthToken(token),
     ]);
+  };
+
+  const storeApiProfile = async (profile: ApiProfile) => {
+    setApiProfileState(profile);
+    await saveApiProfile(profile);
   };
 
   const setNotificationsEnabled = async (val: boolean) => {
@@ -208,6 +222,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({
     user,
     setUser,
+    apiProfile,
+    storeApiProfile,
     hasOnboarded,
     setHasOnboarded,
     isRegistered,
@@ -222,7 +238,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     notificationsEnabled,
     setNotificationsEnabled,
     isLoading,
-  }), [user, hasOnboarded, isRegistered, userEmail, pendingEmail, tasks, notificationsEnabled, isLoading]);
+  }), [user, apiProfile, hasOnboarded, isRegistered, userEmail, pendingEmail, tasks, notificationsEnabled, isLoading]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

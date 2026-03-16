@@ -4,32 +4,84 @@ import { Platform } from 'react-native';
 export const API_BASE_URL = 'http://192.168.1.109:8080';
 
 const TOKEN_KEY = 'cosmicdo_auth_token';
+const PROFILE_KEY = 'cosmicdo_api_profile';
+
+export interface BirthProfile {
+  date: string;
+  time: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  timezone: string | null;
+}
+
+export interface AstroProfile {
+  ascendantSign: string;
+  moonSign: string;
+  lastCalculated: string;
+}
+
+export interface NotificationPrefs {
+  taskReminders: boolean;
+  horaAlerts: boolean;
+  transitAlerts: boolean;
+  fcmToken: string | null;
+}
+
+export interface ApiProfile {
+  id: string;
+  email: string;
+  name: string;
+  profilePicUrl: string | null;
+  isPaid: boolean;
+  gender: string;
+  birthProfile: BirthProfile;
+  astroProfile: AstroProfile | null;
+  notificationPrefs: NotificationPrefs;
+}
+
+function secureGet(key: string): string | null | Promise<string | null> {
+  if (Platform.OS === 'web') return localStorage.getItem(key);
+  return SecureStore.getItemAsync(key);
+}
+
+function secureSet(key: string, value: string): void | Promise<void> {
+  if (Platform.OS === 'web') { localStorage.setItem(key, value); return; }
+  return SecureStore.setItemAsync(key, value);
+}
+
+function secureDel(key: string): void | Promise<void> {
+  if (Platform.OS === 'web') { localStorage.removeItem(key); return; }
+  return SecureStore.deleteItemAsync(key);
+}
 
 export async function saveAuthToken(token: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    await SecureStore.setItemAsync(TOKEN_KEY, token);
-  }
+  await secureSet(TOKEN_KEY, token);
 }
 
 export async function getAuthToken(): Promise<string | null> {
+  try { return await secureGet(TOKEN_KEY); } catch { return null; }
+}
+
+export async function clearAuthToken(): Promise<void> {
+  await secureDel(TOKEN_KEY);
+}
+
+export async function saveApiProfile(profile: ApiProfile): Promise<void> {
+  await secureSet(PROFILE_KEY, JSON.stringify(profile));
+}
+
+export async function getApiProfile(): Promise<ApiProfile | null> {
   try {
-    if (Platform.OS === 'web') {
-      return localStorage.getItem(TOKEN_KEY);
-    }
-    return await SecureStore.getItemAsync(TOKEN_KEY);
+    const raw = await secureGet(PROFILE_KEY);
+    return raw ? (JSON.parse(raw) as ApiProfile) : null;
   } catch {
     return null;
   }
 }
 
-export async function clearAuthToken(): Promise<void> {
-  if (Platform.OS === 'web') {
-    localStorage.removeItem(TOKEN_KEY);
-  } else {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
-  }
+export async function clearApiProfile(): Promise<void> {
+  await secureDel(PROFILE_KEY);
 }
 
 export async function apiPost<T = any>(
@@ -38,9 +90,7 @@ export async function apiPost<T = any>(
   token?: string
 ): Promise<T> {
   const resolvedToken = token ?? (await getAuthToken());
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (resolvedToken) headers['Authorization'] = `Bearer ${resolvedToken}`;
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
