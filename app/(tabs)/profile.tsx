@@ -21,6 +21,7 @@ import { CosmicCard } from '@/components/CosmicCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { PlanetOrb } from '@/components/PlanetBadge';
 import { useApp } from '@/context/AppContext';
+import { PremiumModal } from '@/components/PremiumModal';
 import { COLORS } from '@/constants/colors';
 
 interface InfoRowProps {
@@ -44,9 +45,10 @@ function InfoRow({ icon, label, value }: InfoRowProps) {
 }
 
 export default function ProfileScreen() {
-  const { user, notificationsEnabled, setNotificationsEnabled, tasks, logout } = useApp();
+  const { user, notificationsEnabled, setNotificationsEnabled, tasks, logout, apiProfile } = useApp();
   const insets = useSafeAreaInsets();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showPremium, setShowPremium] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
@@ -206,6 +208,7 @@ export default function ProfileScreen() {
               style={styles.settingRow}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (!apiProfile?.isPaid) { setShowPremium(true); return; }
                 router.push('/birth-info');
               }}
             >
@@ -257,6 +260,7 @@ export default function ProfileScreen() {
           </Pressable>
         </Animated.View>
       </ScrollView>
+      <PremiumModal visible={showPremium} onClose={() => setShowPremium(false)} />
     </CosmicBackground>
   );
 }

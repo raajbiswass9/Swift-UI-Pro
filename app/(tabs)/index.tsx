@@ -17,6 +17,7 @@ import { PlanetBadge, PlanetOrb } from '@/components/PlanetBadge';
 import { GlowTag } from '@/components/GlowTag';
 import { SectionHeader } from '@/components/SectionHeader';
 import { useApp } from '@/context/AppContext';
+import { PremiumModal } from '@/components/PremiumModal';
 import {
   getDailyEnergy,
   getPlanetaryHours,
@@ -324,11 +325,12 @@ const modalStyles = StyleSheet.create({
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { user, tasks } = useApp();
+  const { user, tasks, apiProfile } = useApp();
   const [energy, setEnergy] = useState<DailyEnergy | null>(null);
   const [hours, setHours] = useState<PlanetaryHour[]>([]);
   const [currentHour, setCurrentHour] = useState<PlanetaryHour | null>(null);
   const [showEnergyDetail, setShowEnergyDetail] = useState(false);
+  const [showPremium, setShowPremium] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
@@ -405,7 +407,13 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInDown.delay(80).springify()}>
           <SectionHeader title="Daily Cosmic Energy" />
           {energy ? (
-            <Pressable onPress={() => setShowEnergyDetail(true)} style={styles.energyPressable}>
+            <Pressable
+              onPress={() => {
+                if (!apiProfile?.isPaid) { setShowPremium(true); return; }
+                setShowEnergyDetail(true);
+              }}
+              style={styles.energyPressable}
+            >
               <CosmicCard style={styles.energyCard} glowColor={energyPlanetColors?.color}>
                 <View style={styles.energyTop}>
                   <View style={styles.energyText}>
@@ -559,6 +567,8 @@ export default function HomeScreen() {
           planetColors={energyPlanetColors}
         />
       )}
+
+      <PremiumModal visible={showPremium} onClose={() => setShowPremium(false)} />
     </CosmicBackground>
   );
 }

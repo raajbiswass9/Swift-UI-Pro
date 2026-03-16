@@ -19,6 +19,7 @@ import { BlurView } from 'expo-blur';
 import { CosmicBackground } from '@/components/CosmicBackground';
 import { TaskItem } from '@/components/TaskItem';
 import { useApp } from '@/context/AppContext';
+import { PremiumModal } from '@/components/PremiumModal';
 import { Task, TaskPriority, PRIORITY_CONFIG } from '@/services/mockApi';
 import { COLORS } from '@/constants/colors';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -391,11 +392,12 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
 }
 
 export default function TasksScreen() {
-  const { tasks, toggleTask, deleteTask } = useApp();
+  const { tasks, toggleTask, deleteTask, apiProfile } = useApp();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<SortOption>('default');
   const [showAdd, setShowAdd] = useState(false);
+  const [showPremium, setShowPremium] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
@@ -423,6 +425,11 @@ export default function TasksScreen() {
           <Pressable
             style={styles.addBtn}
             onPress={() => {
+              if (!apiProfile?.isPaid && tasks.length >= 1) {
+                setShowPremium(true);
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                return;
+              }
               setShowAdd(true);
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             }}
@@ -505,6 +512,7 @@ export default function TasksScreen() {
         />
 
         <AddTaskModal visible={showAdd} onClose={() => setShowAdd(false)} />
+        <PremiumModal visible={showPremium} onClose={() => setShowPremium(false)} />
       </View>
     </CosmicBackground>
   );
