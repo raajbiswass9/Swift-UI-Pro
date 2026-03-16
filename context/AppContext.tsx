@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -27,7 +27,6 @@ import {
   cancelHoraNotifications,
   setNotifHoraCache,
 } from '@/services/notificationService';
-import userDataJson from '@/mock-data/userData.json';
 
 interface AppContextValue {
   user: User | null;
@@ -71,24 +70,21 @@ const STORAGE_KEYS = {
   email: 'cosmicdo_email',
 };
 
-function getDefaultUser(): User {
-  const raw = userDataJson as any;
-  return (raw.success && raw.data ? raw.data : raw) as User;
-}
+const DEFAULT_USER: User = {
+  name: '',
+  birthProfile: { date: '', time: '', city: '', latitude: 0, longitude: 0, timezone: null },
+};
 
 function migrateUser(raw: any): User {
   if (raw && raw.birthProfile) return raw as User;
-  const defaults = getDefaultUser();
   return {
-    ...defaults,
-    name: raw?.name || defaults.name,
+    ...DEFAULT_USER,
+    name: raw?.name || '',
     birthProfile: {
-      date: raw?.birthDate || defaults.birthProfile.date,
-      time: raw?.birthTime || defaults.birthProfile.time,
-      city: raw?.location || defaults.birthProfile.city,
-      latitude: defaults.birthProfile.latitude,
-      longitude: defaults.birthProfile.longitude,
-      timezone: defaults.birthProfile.timezone,
+      ...DEFAULT_USER.birthProfile,
+      date: raw?.birthDate || '',
+      time: raw?.birthTime || '',
+      city: raw?.location || '',
     },
   };
 }
@@ -103,6 +99,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Refs so callbacks always see current values without becoming stale
+  const notifEnabledRef = useRef(false);
+  const pendingTasksRef = useRef<Task[]>([]);
+  useEffect(() => { notifEnabledRef.current = notificationsEnabled; }, [notificationsEnabled]);
+  useEffect(() => { pendingTasksRef.current = tasks.filter(t => !t.completed); }, [tasks]);
+
+  const getPendingNotifTasks = () =>
+    pendingTasksRef.current.map(t => ({ title: t.title, suggestedPlanet: t.suggestedPlanet }));
 
   useEffect(() => {
     const load = async () => {
@@ -130,7 +135,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (storedUser) {
           setUserState(migrateUser(JSON.parse(storedUser)));
         } else {
-          setUserState(getDefaultUser());
+          setUserState({ ...DEFAULT_USER });
         }
 
         if (apiHoraRaw && apiHoraRaw.length > 0) {
@@ -153,7 +158,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (storedEmail) setUserEmailState(storedEmail);
         if (loadedApiProfile) setApiProfileState(loadedApiProfile);
       } catch {
-        setUserState(getDefaultUser());
+        setUserState({ ...DEFAULT_USER });
         setTasks([]);
       } finally {
         setIsLoading(false);
@@ -252,6 +257,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setHoraCache(res.data);
         setNotifHoraCache(res.data);
         await saveHoraApiData(res.data);
+        if (notifEnabledRef.current) {
+          await scheduleHoraNotifications(getPendingNotifTasks());
+        }
       }
     } catch {
       // Silent — never disrupt the user for a background refresh
@@ -286,7 +294,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!granted) return;
       setNotificationsEnabledState(true);
       await AsyncStorage.setItem(STORAGE_KEYS.notifications, 'true');
-      await scheduleHoraNotifications(tasks);
+      const pendingNotif = tasks
+        .filter(t => !t.completed)
+        .map(t => ({ title: t.title, suggestedPlanet: t.suggestedPlanet }));
+      await scheduleHoraNotifications(pendingNotif);
     } else {
       setNotificationsEnabledState(false);
       await AsyncStorage.setItem(STORAGE_KEYS.notifications, 'false');
@@ -320,6 +331,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const updated = [...tasks, newTask];
     setTasks(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(updated));
+
+    if (notificationsEnabled) {
+      const pendingNotif = updated
+        .filter(t => !t.completed)
+        .map(t => ({ title: t.title, suggestedPlanet: t.suggestedPlanet }));
+      await scheduleHoraNotifications(pendingNotif);
+    }
   };
 
   const deleteTask = async (id: string) => {

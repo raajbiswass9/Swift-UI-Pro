@@ -1,4 +1,3 @@
-import userDataJson from '../mock-data/userData.json';
 import dailyEnergyJson from '../mock-data/dailyEnergy.json';
 
 export interface BirthProfile {
@@ -164,11 +163,6 @@ function transformApiPlanetaryHour(raw: any): PlanetaryHour {
     meaning: PLANET_MEANINGS[raw.planet?.toUpperCase()] ?? categories.join(', '),
     suggestedCategories: categories,
   };
-}
-
-export async function getUser(): Promise<User> {
-  const raw = userDataJson as any;
-  return (raw.success && raw.data ? raw.data : raw) as User;
 }
 
 export async function getPlanetaryHours(): Promise<PlanetaryHour[]> {
