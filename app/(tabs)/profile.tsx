@@ -11,6 +11,7 @@ import {
   TextInput,
   FlatList,
 } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -558,6 +559,29 @@ export default function ProfileScreen() {
                 ios_backgroundColor={COLORS.border}
               />
             </View>
+
+            <View style={styles.rowDivider} />
+
+            <Pressable
+              style={styles.settingRow}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push('/birth-info');
+              }}
+            >
+              <View style={styles.settingLeft}>
+                <View style={[styles.settingIconWrap, { backgroundColor: COLORS.accent + '20' }]}>
+                  <Ionicons name="planet-outline" size={18} color={COLORS.accent} />
+                </View>
+                <View style={styles.settingTextGroup}>
+                  <Text style={styles.settingLabel}>Your Cosmic Blueprint</Text>
+                  <Text style={styles.settingDescription}>
+                    Update your birth details
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textDim} />
+            </Pressable>
           </CosmicCard>
         </Animated.View>
 
