@@ -28,7 +28,7 @@ function RootLayoutNav() {
       if (!isRegistered) {
         router.replace('/register');
       } else if (!hasOnboarded) {
-        router.replace('/welcome');
+        router.replace('/birth-info');
       } else {
         router.replace('/init');
       }

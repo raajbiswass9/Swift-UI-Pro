@@ -54,9 +54,9 @@ export default function VerifyOtpScreen() {
       await completeRegistration(pendingEmail, token);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (hasOnboarded) {
-        router.replace('/(tabs)');
+        router.replace('/init');
       } else {
-        router.replace('/welcome');
+        router.replace('/birth-info');
       }
     } catch (err: any) {
       setError(err.message || 'Invalid code. Please try again.');
@@ -123,7 +123,7 @@ export default function VerifyOtpScreen() {
           <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.titleSection}>
             <Text style={styles.title}>Check your inbox</Text>
             <Text style={styles.subtitle}>
-              We sent a 6-digit code to{'\n'}
+              We sent a 5-digit code to{'\n'}
               <Text style={styles.emailHighlight}>{pendingEmail || 'your email'}</Text>
             </Text>
           </Animated.View>
