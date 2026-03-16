@@ -85,6 +85,15 @@ export async function clearApiProfile(): Promise<void> {
   await secureDel(PROFILE_KEY);
 }
 
+export async function clearAllSecureData(): Promise<void> {
+  await Promise.allSettled([
+    secureDel(TOKEN_KEY),
+    secureDel(PROFILE_KEY),
+    secureDel(TASKS_KEY),
+    secureDel(HORA_KEY),
+  ]);
+}
+
 export async function saveTasksApiData(items: any[]): Promise<void> {
   await secureSet(TASKS_KEY, JSON.stringify(items));
 }

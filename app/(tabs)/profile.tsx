@@ -6,10 +6,9 @@ import {
   ScrollView,
   Switch,
   Platform,
-  Modal,
+  Alert,
   Pressable,
-  TextInput,
-  FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,11 +44,35 @@ function InfoRow({ icon, label, value }: InfoRowProps) {
 }
 
 export default function ProfileScreen() {
-  const { user, notificationsEnabled, setNotificationsEnabled, tasks } = useApp();
+  const { user, notificationsEnabled, setNotificationsEnabled, tasks, logout } = useApp();
   const insets = useSafeAreaInsets();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Sign Out',
+      'Are you sure you want to sign out? All locally stored data will be cleared.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign Out',
+          style: 'destructive',
+          onPress: async () => {
+            setLoggingOut(true);
+            try {
+              await logout();
+              router.replace('/register');
+            } finally {
+              setLoggingOut(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const completedCount = tasks.filter(t => t.completed).length;
   const totalCount = tasks.length;
@@ -216,6 +239,23 @@ export default function ProfileScreen() {
             </View>
           </CosmicCard>
         </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(360).springify()} style={styles.section}>
+          <Pressable
+            style={[styles.logoutBtn, loggingOut && styles.logoutBtnDisabled]}
+            onPress={handleLogout}
+            disabled={loggingOut}
+          >
+            {loggingOut ? (
+              <ActivityIndicator size="small" color="#FF5E5E" />
+            ) : (
+              <Ionicons name="log-out-outline" size={20} color="#FF5E5E" />
+            )}
+            <Text style={styles.logoutText}>
+              {loggingOut ? 'Signing out...' : 'Sign Out'}
+            </Text>
+          </Pressable>
+        </Animated.View>
       </ScrollView>
     </CosmicBackground>
   );
@@ -289,4 +329,22 @@ const styles = StyleSheet.create({
   settingLabel: { fontSize: 15, fontFamily: 'Inter_500Medium', color: COLORS.text },
   settingDescription: { fontSize: 12, fontFamily: 'Inter_400Regular', color: COLORS.textDim, marginTop: 1 },
   versionText: { fontSize: 13, fontFamily: 'Inter_400Regular', color: COLORS.textDim },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,94,94,0.3)',
+    backgroundColor: 'rgba(255,94,94,0.08)',
+  },
+  logoutBtnDisabled: { opacity: 0.5 },
+  logoutText: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FF5E5E',
+    letterSpacing: 0.2,
+  },
 });

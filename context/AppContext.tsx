@@ -6,6 +6,8 @@ import {
   getApiProfile,
   getTasksApiData,
   getHoraApiData,
+  clearAllSecureData,
+  apiPost,
   ApiProfile,
 } from '@/lib/api';
 import {
@@ -37,6 +39,7 @@ interface AppContextValue {
   setPendingEmail: (email: string) => void;
   completeRegistration: (email: string, token: string) => Promise<void>;
   completeLogin: (email: string, token: string) => Promise<void>;
+  logout: () => Promise<void>;
   tasks: Task[];
   addTask: (
     title: string,
@@ -190,6 +193,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ]);
   };
 
+  const logout = async () => {
+    try {
+      await apiPost('/api/v1/auth/login/logout', {});
+    } catch {}
+    await Promise.allSettled([
+      clearAllSecureData(),
+      AsyncStorage.multiRemove([
+        STORAGE_KEYS.user,
+        STORAGE_KEYS.tasks,
+        STORAGE_KEYS.onboarded,
+        STORAGE_KEYS.notifications,
+        STORAGE_KEYS.registered,
+        STORAGE_KEYS.email,
+      ]),
+    ]);
+    setUserState(null);
+    setApiProfileState(null);
+    setHasOnboardedState(false);
+    setIsRegisteredState(false);
+    setUserEmailState(null);
+    setPendingEmailState(null);
+    setTasks([]);
+    setNotificationsEnabledState(false);
+  };
+
   const storeApiProfile = async (profile: ApiProfile) => {
     setApiProfileState(profile);
     await saveApiProfile(profile);
@@ -264,6 +292,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingEmail,
     completeRegistration,
     completeLogin,
+    logout,
     tasks,
     addTask,
     deleteTask,
