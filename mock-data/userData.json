@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "data": {
+    "id": "69b72209b2024703e85af6dc",
+    "email": "raajbiswass9@gmail.com",
+    "name": "Raj Biswas",
+    "profilePicUrl": null,
+    "isPaid": false,
+    "gender": "male",
+    "birthProfile": {
+      "date": "1991-11-18",
+      "time": "20:23:00",
+      "city": "Kolkata",
+      "latitude": 0.0,
+      "longitude": 0.0,
+      "timezone": null
+    },
+    "astroProfile": {
+      "ascendantSign": "GEMINI",
+      "moonSign": "PISCES",
+      "lastCalculated": "2026-03-15T21:19:18.729"
+    },
+    "notificationPrefs": {
+      "taskReminders": true,
+      "horaAlerts": true,
+      "transitAlerts": false,
+      "fcmToken": null
+    }
+  }
+}

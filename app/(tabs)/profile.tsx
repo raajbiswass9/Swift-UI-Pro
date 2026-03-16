@@ -211,8 +211,8 @@ function EditBirthInfoModal({
   const { user, setUser } = useApp();
   const insets = useSafeAreaInsets();
 
-  const initDate = parseBirthDate(user?.birthDate || '');
-  const initTime = parseBirthTime(user?.birthTime || '');
+  const initDate = parseBirthDate(user?.birthProfile?.date || '');
+  const initTime = parseBirthTime(user?.birthProfile?.time || '');
 
   const [monthIdx, setMonthIdx] = useState(initDate.monthIdx);
   const [dayIdx, setDayIdx] = useState(initDate.dayIdx);
@@ -220,7 +220,7 @@ function EditBirthInfoModal({
   const [hourIdx, setHourIdx] = useState(initTime.hourIdx);
   const [minuteIdx, setMinuteIdx] = useState(initTime.minuteIdx);
   const [periodIdx, setPeriodIdx] = useState(initTime.periodIdx);
-  const [location, setLocation] = useState(user?.location || '');
+  const [location, setLocation] = useState(user?.birthProfile?.city || '');
   const [showCityPicker, setShowCityPicker] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -239,24 +239,30 @@ function EditBirthInfoModal({
   }, [monthIdx, dayIdx]);
 
   const handleShow = () => {
-    const d = parseBirthDate(user?.birthDate || '');
-    const t = parseBirthTime(user?.birthTime || '');
+    const d = parseBirthDate(user?.birthProfile?.date || '');
+    const t = parseBirthTime(user?.birthProfile?.time || '');
     setMonthIdx(d.monthIdx);
     setDayIdx(d.dayIdx);
     setYearIdx(d.yearIdx);
     setHourIdx(t.hourIdx);
     setMinuteIdx(t.minuteIdx);
     setPeriodIdx(t.periodIdx);
-    setLocation(user?.location || '');
+    setLocation(user?.birthProfile?.city || '');
   };
 
   const handleSave = async () => {
     setSaving(true);
     await setUser({
+      ...(user as any),
       name: user?.name || 'Seeker',
-      birthDate: formatBirthDate(monthIdx, dayIdx, yearIdx),
-      birthTime: formatBirthTime(hourIdx, minuteIdx, periodIdx),
-      location,
+      birthProfile: {
+        date: formatBirthDate(monthIdx, dayIdx, yearIdx),
+        time: formatBirthTime(hourIdx, minuteIdx, periodIdx),
+        city: location,
+        latitude: user?.birthProfile?.latitude ?? 0,
+        longitude: user?.birthProfile?.longitude ?? 0,
+        timezone: user?.birthProfile?.timezone ?? null,
+      },
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSaving(false);
@@ -481,7 +487,7 @@ export default function ProfileScreen() {
             </View>
           </View>
           <Text style={styles.displayName}>{user?.name || 'Cosmic Seeker'}</Text>
-          <Text style={styles.displayLocation}>{user?.location || 'Unknown Realm'}</Text>
+          <Text style={styles.displayLocation}>{user?.birthProfile?.city || 'Unknown Realm'}</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(120).springify()} style={styles.statsRow}>
@@ -519,19 +525,19 @@ export default function ProfileScreen() {
             <InfoRow
               icon="calendar-outline"
               label="Birth Date"
-              value={user?.birthDate ? formatDate(user.birthDate) : '—'}
+              value={user?.birthProfile?.date ? formatDate(user.birthProfile.date) : '—'}
             />
             <View style={styles.rowDivider} />
             <InfoRow
               icon="time-outline"
               label="Birth Time"
-              value={user?.birthTime ? formatTime(user.birthTime) : '—'}
+              value={user?.birthProfile?.time ? formatTime(user.birthProfile.time) : '—'}
             />
             <View style={styles.rowDivider} />
             <InfoRow
               icon="location-outline"
-              label="Location"
-              value={user?.location || '—'}
+              label="City"
+              value={user?.birthProfile?.city || '—'}
             />
           </CosmicCard>
         </Animated.View>

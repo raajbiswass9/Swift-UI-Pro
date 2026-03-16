@@ -153,13 +153,13 @@ function CityPickerModal({
 }
 
 export default function BirthInfoScreen() {
-  const { setUser, setHasOnboarded } = useApp();
+  const { user, setUser, setHasOnboarded } = useApp();
   const insets = useSafeAreaInsets();
 
-  const [name, setName] = useState('');
-  const [birthDate, setBirthDate] = useState('');
-  const [birthTime, setBirthTime] = useState('');
-  const [city, setCity] = useState('');
+  const [name, setName] = useState(user?.name || '');
+  const [birthDate, setBirthDate] = useState(user?.birthProfile?.date || '');
+  const [birthTime, setBirthTime] = useState(user?.birthProfile?.time || '');
+  const [city, setCity] = useState(user?.birthProfile?.city || '');
   const [cityQuery, setCityQuery] = useState('');
   const [showCityPicker, setShowCityPicker] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -205,10 +205,16 @@ export default function BirthInfoScreen() {
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await setUser({
+      ...(user as any),
       name: name.trim() || 'Seeker',
-      birthDate: birthDate.trim(),
-      birthTime: birthTime.trim(),
-      location: city.trim(),
+      birthProfile: {
+        date: birthDate.trim(),
+        time: birthTime.trim(),
+        city: city.trim(),
+        latitude: user?.birthProfile?.latitude ?? 0,
+        longitude: user?.birthProfile?.longitude ?? 0,
+        timezone: user?.birthProfile?.timezone ?? null,
+      },
     });
     await setHasOnboarded(true);
     setLoading(false);

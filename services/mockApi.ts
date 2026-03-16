@@ -1,13 +1,40 @@
-import userJson from '../mock-data/user.json';
+import userDataJson from '../mock-data/userData.json';
 import tasksJson from '../mock-data/tasks.json';
 import planetaryHoursJson from '../mock-data/planetaryHours.json';
 import dailyEnergyJson from '../mock-data/dailyEnergy.json';
 
+export interface BirthProfile {
+  date: string;
+  time: string;
+  city: string;
+  latitude?: number;
+  longitude?: number;
+  timezone?: string | null;
+}
+
+export interface AstroProfile {
+  ascendantSign?: string;
+  moonSign?: string;
+  lastCalculated?: string;
+}
+
+export interface NotificationPrefs {
+  taskReminders?: boolean;
+  horaAlerts?: boolean;
+  transitAlerts?: boolean;
+  fcmToken?: string | null;
+}
+
 export interface User {
+  id?: string;
+  email?: string;
   name: string;
-  birthDate: string;
-  birthTime: string;
-  location: string;
+  profilePicUrl?: string | null;
+  isPaid?: boolean;
+  gender?: string;
+  birthProfile: BirthProfile;
+  astroProfile?: AstroProfile;
+  notificationPrefs?: NotificationPrefs;
 }
 
 export type TaskPriority = 'high' | 'medium' | 'low';
@@ -122,7 +149,8 @@ export function transformApiTask(raw: any): Task {
 
 export async function getUser(): Promise<User> {
   await delay(300);
-  return userJson as User;
+  const raw = userDataJson as any;
+  return (raw.success && raw.data ? raw.data : raw) as User;
 }
 
 export async function getTasks(): Promise<Task[]> {

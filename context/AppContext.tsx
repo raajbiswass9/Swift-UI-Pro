@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, ReactNo
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Task, TaskPriority, User, CATEGORY_PLANET_MAP, transformApiTask } from '@/services/mockApi';
 import tasksJson from '@/mock-data/tasks.json';
+import userDataJson from '@/mock-data/userData.json';
 
 interface AppContextValue {
   user: User | null;
@@ -33,6 +34,30 @@ const STORAGE_KEYS = {
   notifications: 'cosmicdo_notifications',
 };
 
+function getDefaultUser(): User {
+  const raw = userDataJson as any;
+  return (raw.success && raw.data ? raw.data : raw) as User;
+}
+
+function migrateUser(raw: any): User {
+  if (raw && raw.birthProfile) {
+    return raw as User;
+  }
+  const defaults = getDefaultUser();
+  return {
+    ...defaults,
+    name: raw?.name || defaults.name,
+    birthProfile: {
+      date: raw?.birthDate || defaults.birthProfile.date,
+      time: raw?.birthTime || defaults.birthProfile.time,
+      city: raw?.location || defaults.birthProfile.city,
+      latitude: defaults.birthProfile.latitude,
+      longitude: defaults.birthProfile.longitude,
+      timezone: defaults.birthProfile.timezone,
+    },
+  };
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [hasOnboarded, setHasOnboardedState] = useState(false);
@@ -50,7 +75,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           AsyncStorage.getItem(STORAGE_KEYS.notifications),
         ]);
 
-        if (storedUser) setUserState(JSON.parse(storedUser));
+        if (storedUser) {
+          setUserState(migrateUser(JSON.parse(storedUser)));
+        } else {
+          setUserState(getDefaultUser());
+        }
+
         if (storedTasks) {
           setTasks(JSON.parse(storedTasks));
         } else {
@@ -58,12 +88,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
           setTasks(items.map(transformApiTask));
         }
+
         if (storedOnboarded === 'true') setHasOnboardedState(true);
         if (storedNotif === 'true') setNotificationsEnabledState(true);
       } catch (e) {
         const raw = tasksJson as any;
         const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : [];
         setTasks(items.map(transformApiTask));
+        setUserState(getDefaultUser());
       } finally {
         setIsLoading(false);
       }
