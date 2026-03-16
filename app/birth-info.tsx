@@ -450,13 +450,13 @@ const pickerStyles = StyleSheet.create({
     flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end',
   },
   sheet: {
+    height: '78%',
     borderTopLeftRadius: 28, borderTopRightRadius: 28,
     overflow: 'hidden',
-    backgroundColor: Platform.OS !== 'ios' ? COLORS.backgroundMid : 'transparent',
+    backgroundColor: COLORS.backgroundMid,
     borderWidth: 1, borderBottomWidth: 0, borderColor: COLORS.cardBorder,
-    maxHeight: '85%',
   },
-  content: { flex: 1, padding: 20, gap: 14 },
+  content: { flex: 1, padding: 20, paddingTop: 12, gap: 12 },
   handle: {
     width: 36, height: 4, borderRadius: 2,
     backgroundColor: COLORS.textDim, alignSelf: 'center', marginBottom: 4,
