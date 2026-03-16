@@ -173,8 +173,16 @@ export default function RegisterScreen() {
             </View>
           </Animated.View>
 
+          {/* Login link */}
+          <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.loginRow}>
+            <Text style={styles.loginLabel}>Already have an account? </Text>
+            <Pressable onPress={() => router.push('/login')} hitSlop={8}>
+              <Text style={styles.loginLink}>Sign in</Text>
+            </Pressable>
+          </Animated.View>
+
           {/* Privacy note */}
-          <Animated.View entering={FadeInDown.delay(520).springify()} style={styles.footer}>
+          <Animated.View entering={FadeInDown.delay(580).springify()} style={styles.footer}>
             <Text style={styles.footerText}>
               By continuing, your data is stored securely and never shared.
             </Text>
@@ -281,6 +289,9 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 12, fontFamily: 'Inter_400Regular', color: COLORS.textDim,
   },
+  loginRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  loginLabel: { fontSize: 14, fontFamily: 'Inter_400Regular', color: COLORS.textSecondary },
+  loginLink: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: COLORS.accentLight },
   footer: { alignItems: 'center', paddingTop: 8 },
   footerText: {
     fontSize: 12, fontFamily: 'Inter_400Regular',

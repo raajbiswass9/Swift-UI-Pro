@@ -36,6 +36,7 @@ interface AppContextValue {
   pendingEmail: string | null;
   setPendingEmail: (email: string) => void;
   completeRegistration: (email: string, token: string) => Promise<void>;
+  completeLogin: (email: string, token: string) => Promise<void>;
   tasks: Task[];
   addTask: (
     title: string,
@@ -177,6 +178,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ]);
   };
 
+  const completeLogin = async (email: string, token: string) => {
+    setIsRegisteredState(true);
+    setHasOnboardedState(true);
+    setUserEmailState(email);
+    await Promise.all([
+      AsyncStorage.setItem(STORAGE_KEYS.registered, 'true'),
+      AsyncStorage.setItem(STORAGE_KEYS.onboarded, 'true'),
+      AsyncStorage.setItem(STORAGE_KEYS.email, email),
+      saveAuthToken(token),
+    ]);
+  };
+
   const storeApiProfile = async (profile: ApiProfile) => {
     setApiProfileState(profile);
     await saveApiProfile(profile);
@@ -250,6 +263,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pendingEmail,
     setPendingEmail,
     completeRegistration,
+    completeLogin,
     tasks,
     addTask,
     deleteTask,
