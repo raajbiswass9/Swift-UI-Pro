@@ -184,6 +184,8 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
   const [dueDateError, setDueDateError] = useState('');
   const [duration, setDuration] = useState<string | null>(null);
   const [priority, setPriority] = useState<TaskPriority | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
 
   const validateDate = (val: string): boolean => {
@@ -204,20 +206,29 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
     }
   };
 
-  const handleAdd = () => {
-    if (!title.trim()) return;
+  const handleAdd = async () => {
+    if (!title.trim() || adding) return;
     if (dueDate.trim() && !validateDate(dueDate)) return;
-    addTask(
-      title.trim(),
-      category,
-      description,
-      dueDate.trim() || undefined,
-      duration || undefined,
-      priority || undefined
-    );
-    resetForm();
-    onClose();
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setAddError(null);
+    setAdding(true);
+    try {
+      await addTask(
+        title.trim(),
+        category,
+        description,
+        dueDate.trim() || undefined,
+        duration || undefined,
+        priority || undefined
+      );
+      resetForm();
+      onClose();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err: any) {
+      setAddError(err.message || 'Failed to create task. Please try again.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setAdding(false);
+    }
   };
 
   const resetForm = () => {
@@ -228,6 +239,7 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
     setDueDateError('');
     setDuration(null);
     setPriority(null);
+    setAddError(null);
   };
 
   const handleClose = () => {
@@ -357,10 +369,17 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
                   )}
                 </View>
 
+                {addError && (
+                  <View style={styles.addErrorRow}>
+                    <Ionicons name="alert-circle-outline" size={14} color="#FF5E5E" />
+                    <Text style={styles.addErrorText}>{addError}</Text>
+                  </View>
+                )}
                 <PrimaryButton
                   onPress={handleAdd}
                   label="Align Intention"
-                  disabled={!title.trim() || !isDateValid}
+                  loading={adding}
+                  disabled={!title.trim() || !isDateValid || adding}
                   style={styles.addButton}
                 />
               </View>
@@ -633,5 +652,11 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 11, fontFamily: 'Inter_400Regular', color: '#FF5E5E' },
   twoColRow: { flexDirection: 'row', gap: 12 },
   twoColItem: { flex: 1 },
+  addErrorRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    padding: 10, borderRadius: 10, marginBottom: 8,
+    backgroundColor: 'rgba(255,94,94,0.08)',
+  },
+  addErrorText: { flex: 1, fontSize: 13, fontFamily: 'Inter_400Regular', color: '#FF5E5E' },
   addButton: { marginTop: 4 },
 });

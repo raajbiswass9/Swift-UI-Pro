@@ -48,7 +48,7 @@ interface AppContextValue {
     dueDate?: string,
     duration?: string,
     priority?: TaskPriority
-  ) => void;
+  ) => Promise<void>;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
   refreshTasksFromApi: (rawItems: any[]) => void;
@@ -249,19 +249,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dueDate?: string,
     duration?: string,
     priority?: TaskPriority
-  ) => {
-    const newTask: Task = {
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-      title,
-      description: description?.trim() || undefined,
-      category,
-      completed: false,
-      suggestedPlanet: CATEGORY_PLANET_MAP[category] || 'Sun',
-      dueDate: dueDate?.trim() || undefined,
-      duration: duration || undefined,
-      priority: priority || undefined,
-      suggestedTimes: [],
+  ): Promise<void> => {
+    const body: Record<string, any> = {
+      name: title,
+      category: category.toUpperCase(),
     };
+    if (description?.trim()) body.description = description.trim();
+    if (dueDate?.trim()) body.targetDate = dueDate.trim();
+    if (duration) body.duration = duration;
+    if (priority) body.priority = priority.toUpperCase();
+
+    const response = await apiPost<{ success: boolean; data: any }>(
+      '/api/v1/tasks',
+      body
+    );
+
+    const newTask = transformApiTask(response.data);
     const updated = [...tasks, newTask];
     setTasks(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(updated));
