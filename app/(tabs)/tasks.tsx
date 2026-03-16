@@ -239,23 +239,28 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+      {/* Full-screen overlay — lives outside the KAV so it always covers the screen */}
+      <Pressable
+        style={[StyleSheet.absoluteFill, styles.modalOverlay]}
+        onPress={handleClose}
+      />
+
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.kavContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Pressable style={styles.modalOverlay} onPress={handleClose}>
-          <Pressable
-            style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}
-            onPress={() => {}}
+        <Pressable
+          style={[styles.modalSheet, { paddingBottom: insets.bottom + 8 }]}
+          onPress={() => {}}
+        >
+          {Platform.OS === 'ios' && (
+            <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+          )}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
           >
-            {Platform.OS === 'ios' && (
-              <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-            )}
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              bounces={false}
-            >
               <View style={styles.modalContent}>
                 <View style={styles.modalHandle} />
                 <View style={styles.modalHeader}>
@@ -361,7 +366,6 @@ function AddTaskModal({ visible, onClose }: { visible: boolean; onClose: () => v
               </View>
             </ScrollView>
           </Pressable>
-        </Pressable>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -567,19 +571,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontStyle: 'italic',
   },
-  modalOverlay: {
+  kavContainer: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'flex-end',
+  },
+  modalOverlay: {
+    backgroundColor: 'rgba(0,0,0,0.65)',
   },
   modalSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     overflow: 'hidden',
     backgroundColor: Platform.OS !== 'ios' ? COLORS.backgroundLight : 'transparent',
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: COLORS.cardBorder,
     maxHeight: '92%',
   },
   modalContent: { padding: 24, gap: 18 },
