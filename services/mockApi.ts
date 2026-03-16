@@ -35,12 +35,22 @@ export interface PlanetaryHour {
   suggestedCategories: string[];
 }
 
+export interface CosmicTransit {
+  planet: string;
+  position: string;
+  effect: string;
+}
+
 export interface DailyEnergy {
   title: string;
   summary: string;
   highlightPlanet: string;
   intensity: string;
   advice: string;
+  fullReading?: string;
+  transits?: CosmicTransit[];
+  dos?: string[];
+  donts?: string[];
 }
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));

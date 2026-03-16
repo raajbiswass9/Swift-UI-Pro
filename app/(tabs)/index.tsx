@@ -5,9 +5,12 @@ import {
   View,
   ScrollView,
   Platform,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
 import { CosmicBackground } from '@/components/CosmicBackground';
 import { CosmicCard } from '@/components/CosmicCard';
 import { PlanetBadge, PlanetOrb } from '@/components/PlanetBadge';
@@ -18,6 +21,7 @@ import {
   getDailyEnergy,
   getPlanetaryHours,
   DailyEnergy,
+  CosmicTransit,
   PlanetaryHour,
   Task,
   PRIORITY_CONFIG,
@@ -61,12 +65,272 @@ function getSuggestedTasks(tasks: Task[], currentPlanet: string): Task[] {
   return matched;
 }
 
+function CosmicEnergyModal({
+  energy,
+  visible,
+  onClose,
+  planetColors,
+}: {
+  energy: DailyEnergy;
+  visible: boolean;
+  onClose: () => void;
+  planetColors: { color: string; bg: string } | null;
+}) {
+  const insets = useSafeAreaInsets();
+  const accent = planetColors?.color ?? COLORS.accent;
+  const accentBg = planetColors?.bg ?? COLORS.accentGlow;
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <Pressable style={modalStyles.overlay} onPress={onClose} />
+      <View style={[modalStyles.sheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
+        {Platform.OS === 'ios' && (
+          <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+        )}
+        <View style={modalStyles.content}>
+          {/* Handle */}
+          <View style={modalStyles.handle} />
+
+          <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+            {/* Header */}
+            <View style={modalStyles.header}>
+              <PlanetOrb planet={energy.highlightPlanet} size={60} />
+              <View style={modalStyles.headerText}>
+                <Text style={[modalStyles.headerTitle, { color: accent }]}>{energy.title}</Text>
+                <View style={[modalStyles.intensityPill, { backgroundColor: accentBg }]}>
+                  <Text style={[modalStyles.intensityLabel, { color: accent }]}>
+                    {energy.intensity} intensity
+                  </Text>
+                </View>
+                <Text style={modalStyles.adviceText}>✦ {energy.advice}</Text>
+              </View>
+            </View>
+
+            <View style={[modalStyles.divider, { backgroundColor: accent + '25' }]} />
+
+            {/* Full Reading */}
+            {energy.fullReading && (
+              <View style={modalStyles.section}>
+                <Text style={modalStyles.sectionTitle}>Cosmic Reading</Text>
+                <Text style={modalStyles.bodyText}>{energy.fullReading}</Text>
+              </View>
+            )}
+
+            {/* Planetary Transits */}
+            {energy.transits && energy.transits.length > 0 && (
+              <View style={modalStyles.section}>
+                <Text style={modalStyles.sectionTitle}>Planetary Transits</Text>
+                {energy.transits.map((t: CosmicTransit, i: number) => {
+                  const pc = COLORS.planets[t.planet as keyof typeof COLORS.planets];
+                  return (
+                    <View key={i} style={modalStyles.transitRow}>
+                      <PlanetOrb planet={t.planet} size={32} />
+                      <View style={modalStyles.transitText}>
+                        <Text style={[modalStyles.transitPlanet, { color: pc?.color ?? COLORS.accent }]}>
+                          {t.planet} · {t.position}
+                        </Text>
+                        <Text style={modalStyles.transitEffect}>{t.effect}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
+            {/* Dos */}
+            {energy.dos && energy.dos.length > 0 && (
+              <View style={modalStyles.section}>
+                <Text style={modalStyles.sectionTitle}>Dos</Text>
+                {energy.dos.map((item: string, i: number) => (
+                  <View key={i} style={modalStyles.listRow}>
+                    <View style={modalStyles.doIcon}>
+                      <Ionicons name="checkmark" size={12} color={COLORS.success} />
+                    </View>
+                    <Text style={modalStyles.listText}>{item}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Don'ts */}
+            {energy.donts && energy.donts.length > 0 && (
+              <View style={modalStyles.section}>
+                <Text style={modalStyles.sectionTitle}>Don'ts</Text>
+                {energy.donts.map((item: string, i: number) => (
+                  <View key={i} style={modalStyles.listRow}>
+                    <View style={modalStyles.dontIcon}>
+                      <Ionicons name="close" size={12} color={COLORS.error ?? '#FF5E5E'} />
+                    </View>
+                    <Text style={modalStyles.listText}>{item}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </ScrollView>
+
+          {/* Close */}
+          <Pressable
+            style={[modalStyles.closeBtn, { backgroundColor: accent + '20', borderColor: accent + '40' }]}
+            onPress={onClose}
+          >
+            <Text style={[modalStyles.closeBtnText, { color: accent }]}>Close</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const modalStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  sheet: {
+    backgroundColor: Platform.OS !== 'ios' ? COLORS.backgroundLight ?? '#0d1530' : 'transparent',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: 'rgba(123,111,240,0.2)',
+    overflow: 'hidden',
+    maxHeight: '82%',
+  },
+  content: {
+    padding: 20,
+    gap: 0,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.textDim,
+    alignSelf: 'center',
+    marginBottom: 20,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 16,
+    marginBottom: 16,
+  },
+  headerText: {
+    flex: 1,
+    gap: 6,
+  },
+  headerTitle: {
+    fontSize: 22,
+    fontFamily: 'Inter_600SemiBold',
+    lineHeight: 28,
+  },
+  intensityPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  intensityLabel: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.5,
+  },
+  adviceText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.gold,
+    letterSpacing: 0.3,
+  },
+  divider: {
+    height: 1,
+    marginBottom: 16,
+  },
+  section: {
+    marginBottom: 20,
+    gap: 10,
+  },
+  sectionTitle: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    color: COLORS.textDim,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+  },
+  bodyText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.textSecondary,
+    lineHeight: 22,
+  },
+  transitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  transitText: {
+    flex: 1,
+    gap: 3,
+    paddingTop: 2,
+  },
+  transitPlanet: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  transitEffect: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.textSecondary,
+    lineHeight: 18,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  doIcon: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(74,222,128,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  dontIcon: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,94,94,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  listText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+  closeBtn: {
+    marginTop: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  closeBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+  },
+});
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user, tasks } = useApp();
   const [energy, setEnergy] = useState<DailyEnergy | null>(null);
   const [hours, setHours] = useState<PlanetaryHour[]>([]);
   const [currentHour, setCurrentHour] = useState<PlanetaryHour | null>(null);
+  const [showEnergyDetail, setShowEnergyDetail] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
@@ -143,33 +407,38 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInDown.delay(80).springify()}>
           <SectionHeader title="Daily Cosmic Energy" />
           {energy ? (
-            <CosmicCard style={styles.energyCard} glowColor={energyPlanetColors?.color}>
-              <View style={styles.energyTop}>
-                <View style={styles.energyText}>
-                  <Text style={styles.energyTitle}>{energy.title}</Text>
-                  <Text style={styles.energySummary}>{energy.summary}</Text>
+            <Pressable onPress={() => setShowEnergyDetail(true)} style={styles.energyPressable}>
+              <CosmicCard style={styles.energyCard} glowColor={energyPlanetColors?.color}>
+                <View style={styles.energyTop}>
+                  <View style={styles.energyText}>
+                    <Text style={styles.energyTitle}>{energy.title}</Text>
+                    <Text style={styles.energySummary}>{energy.summary}</Text>
+                  </View>
+                  <PlanetOrb planet={energy.highlightPlanet} size={52} />
                 </View>
-                <PlanetOrb planet={energy.highlightPlanet} size={52} />
-              </View>
-              <View style={styles.energyBottom}>
-                <View
-                  style={[
-                    styles.intensityBadge,
-                    { backgroundColor: energyPlanetColors?.bg || COLORS.accentGlow },
-                  ]}
-                >
-                  <Text
+                <View style={styles.energyBottom}>
+                  <View
                     style={[
-                      styles.intensityText,
-                      { color: energyPlanetColors?.color || COLORS.accent },
+                      styles.intensityBadge,
+                      { backgroundColor: energyPlanetColors?.bg || COLORS.accentGlow },
                     ]}
                   >
-                    {energy.intensity} intensity
-                  </Text>
+                    <Text
+                      style={[
+                        styles.intensityText,
+                        { color: energyPlanetColors?.color || COLORS.accent },
+                      ]}
+                    >
+                      {energy.intensity} intensity
+                    </Text>
+                  </View>
+                  <View style={styles.readMoreRow}>
+                    <Text style={styles.readMoreText}>Full reading</Text>
+                    <Ionicons name="chevron-forward" size={13} color={COLORS.textDim} />
+                  </View>
                 </View>
-                <PlanetBadge planet={energy.highlightPlanet} size="sm" />
-              </View>
-            </CosmicCard>
+              </CosmicCard>
+            </Pressable>
           ) : (
             <CosmicCard>
               <Text style={styles.loadingText}>Aligning cosmic data...</Text>
@@ -283,6 +552,15 @@ export default function HomeScreen() {
           </CosmicCard>
         </Animated.View>
       </ScrollView>
+
+      {energy && (
+        <CosmicEnergyModal
+          energy={energy}
+          visible={showEnergyDetail}
+          onClose={() => setShowEnergyDetail(false)}
+          planetColors={energyPlanetColors}
+        />
+      )}
     </CosmicBackground>
   );
 }
@@ -322,8 +600,19 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 24,
   },
+  energyPressable: { borderRadius: 20 },
   energyCard: {
     gap: 14,
+  },
+  readMoreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  readMoreText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: COLORS.textDim,
   },
   energyTop: {
     flexDirection: 'row',

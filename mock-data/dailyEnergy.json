@@ -3,5 +3,29 @@
   "summary": "Avoid signing contracts and double-check communications. Reflect, review, and revise rather than initiate.",
   "highlightPlanet": "Mercury",
   "intensity": "High",
-  "advice": "Slow down and reconsider"
+  "advice": "Slow down and reconsider",
+  "fullReading": "Mercury retrograde in Pisces amplifies confusion and delays across communications, technology, and travel. This cosmic reversal urges deep inner reflection rather than bold external action. Past relationships and unresolved matters may resurface — treat them as gifts for healing and release. Creative and intuitive thinking is especially heightened now, making it a powerful time for journaling, artistic projects, and spiritual exploration. Expect misunderstandings in conversations; choose words carefully and confirm details twice.",
+  "transits": [
+    { "planet": "Mercury", "position": "Retrograde in Pisces", "effect": "Communications delayed — reflect and review before acting" },
+    { "planet": "Venus", "position": "Taurus", "effect": "Financial stability and sensual pleasures favored" },
+    { "planet": "Mars", "position": "Cancer", "effect": "Emotional energy drives home and family matters" },
+    { "planet": "Jupiter", "position": "Gemini", "effect": "Expansion comes through learning and new connections" },
+    { "planet": "Saturn", "position": "Pisces", "effect": "Discipline in spiritual practice yields long-term rewards" }
+  ],
+  "dos": [
+    "Review and revise existing projects",
+    "Back up important data and files",
+    "Reconnect with old friends or colleagues",
+    "Journal and meditate daily for clarity",
+    "Double-check travel plans and bookings",
+    "Embrace creative and artistic pursuits"
+  ],
+  "donts": [
+    "Sign contracts or make major decisions",
+    "Launch new projects or businesses",
+    "Buy new electronics or devices",
+    "Send important messages without proofreading",
+    "Make impulsive financial commitments",
+    "Start arguments — misunderstandings run deep"
+  ]
 }
