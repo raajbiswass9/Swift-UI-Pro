@@ -4,15 +4,24 @@ import {
   saveAuthToken,
   saveApiProfile,
   getApiProfile,
+  getTasksApiData,
+  getHoraApiData,
   ApiProfile,
 } from '@/lib/api';
-import { Task, TaskPriority, User, CATEGORY_PLANET_MAP, transformApiTask } from '@/services/mockApi';
+import {
+  Task,
+  TaskPriority,
+  User,
+  CATEGORY_PLANET_MAP,
+  transformApiTask,
+  setHoraCache,
+} from '@/services/mockApi';
 import {
   requestNotificationPermissions,
   scheduleHoraNotifications,
   cancelHoraNotifications,
+  setNotifHoraCache,
 } from '@/services/notificationService';
-import tasksJson from '@/mock-data/tasks.json';
 import userDataJson from '@/mock-data/userData.json';
 
 interface AppContextValue {
@@ -38,6 +47,7 @@ interface AppContextValue {
   ) => void;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
+  refreshTasksFromApi: (rawItems: any[]) => void;
   notificationsEnabled: boolean;
   setNotificationsEnabled: (val: boolean) => void;
   isLoading: boolean;
@@ -91,17 +101,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const load = async () => {
       try {
         const [
-          storedUser, storedTasks, storedOnboarded,
-          storedNotif, storedRegistered, storedEmail,
+          storedUser,
+          storedOnboarded,
+          storedNotif,
+          storedRegistered,
+          storedEmail,
           loadedApiProfile,
+          apiTasksRaw,
+          apiHoraRaw,
         ] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.user),
-          AsyncStorage.getItem(STORAGE_KEYS.tasks),
           AsyncStorage.getItem(STORAGE_KEYS.onboarded),
           AsyncStorage.getItem(STORAGE_KEYS.notifications),
           AsyncStorage.getItem(STORAGE_KEYS.registered),
           AsyncStorage.getItem(STORAGE_KEYS.email),
           getApiProfile(),
+          getTasksApiData(),
+          getHoraApiData(),
         ]);
 
         if (storedUser) {
@@ -110,12 +126,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setUserState(getDefaultUser());
         }
 
-        if (storedTasks) {
-          setTasks(JSON.parse(storedTasks));
+        if (apiHoraRaw && apiHoraRaw.length > 0) {
+          setHoraCache(apiHoraRaw);
+          setNotifHoraCache(apiHoraRaw);
+        }
+
+        if (apiTasksRaw && apiTasksRaw.length > 0) {
+          setTasks(apiTasksRaw.map(transformApiTask));
         } else {
-          const raw = tasksJson as any;
-          const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
-          setTasks(items.map(transformApiTask));
+          const localTasks = await AsyncStorage.getItem(STORAGE_KEYS.tasks);
+          if (localTasks) {
+            setTasks(JSON.parse(localTasks));
+          }
         }
 
         if (storedOnboarded === 'true') setHasOnboardedState(true);
@@ -124,22 +146,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (storedEmail) setUserEmailState(storedEmail);
         if (loadedApiProfile) setApiProfileState(loadedApiProfile);
       } catch {
-        const raw = tasksJson as any;
-        const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : [];
-        setTasks(items.map(transformApiTask));
         setUserState(getDefaultUser());
+        setTasks([]);
       } finally {
         setIsLoading(false);
       }
     };
     load();
   }, []);
-
-  useEffect(() => {
-    if (!isLoading && notificationsEnabled && tasks.length > 0) {
-      scheduleHoraNotifications(tasks).catch(() => {});
-    }
-  }, [isLoading]);
 
   const setUser = async (u: User) => {
     setUserState(u);
@@ -166,6 +180,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const storeApiProfile = async (profile: ApiProfile) => {
     setApiProfileState(profile);
     await saveApiProfile(profile);
+  };
+
+  const refreshTasksFromApi = (rawItems: any[]) => {
+    const transformed = rawItems.map(transformApiTask);
+    setTasks(transformed);
   };
 
   const setNotificationsEnabled = async (val: boolean) => {
@@ -235,6 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addTask,
     deleteTask,
     toggleTask,
+    refreshTasksFromApi,
     notificationsEnabled,
     setNotificationsEnabled,
     isLoading,

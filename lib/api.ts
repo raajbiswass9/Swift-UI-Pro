@@ -3,8 +3,10 @@ import { Platform } from 'react-native';
 
 export const API_BASE_URL = 'http://192.168.1.109:8080';
 
-const TOKEN_KEY = 'cosmicdo_auth_token';
-const PROFILE_KEY = 'cosmicdo_api_profile';
+const TOKEN_KEY    = 'cosmicdo_auth_token';
+const PROFILE_KEY  = 'cosmicdo_api_profile';
+const TASKS_KEY    = 'cosmicdo_tasks_api';
+const HORA_KEY     = 'cosmicdo_hora_api';
 
 export interface BirthProfile {
   date: string;
@@ -35,22 +37,23 @@ export interface ApiProfile {
   profilePicUrl: string | null;
   isPaid: boolean;
   gender: string;
+  currentCity?: string;
   birthProfile: BirthProfile;
   astroProfile: AstroProfile | null;
   notificationPrefs: NotificationPrefs;
 }
 
-function secureGet(key: string): string | null | Promise<string | null> {
+async function secureGet(key: string): Promise<string | null> {
   if (Platform.OS === 'web') return localStorage.getItem(key);
   return SecureStore.getItemAsync(key);
 }
 
-function secureSet(key: string, value: string): void | Promise<void> {
+async function secureSet(key: string, value: string): Promise<void> {
   if (Platform.OS === 'web') { localStorage.setItem(key, value); return; }
   return SecureStore.setItemAsync(key, value);
 }
 
-function secureDel(key: string): void | Promise<void> {
+async function secureDel(key: string): Promise<void> {
   if (Platform.OS === 'web') { localStorage.removeItem(key); return; }
   return SecureStore.deleteItemAsync(key);
 }
@@ -75,13 +78,33 @@ export async function getApiProfile(): Promise<ApiProfile | null> {
   try {
     const raw = await secureGet(PROFILE_KEY);
     return raw ? (JSON.parse(raw) as ApiProfile) : null;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 export async function clearApiProfile(): Promise<void> {
   await secureDel(PROFILE_KEY);
+}
+
+export async function saveTasksApiData(items: any[]): Promise<void> {
+  await secureSet(TASKS_KEY, JSON.stringify(items));
+}
+
+export async function getTasksApiData(): Promise<any[] | null> {
+  try {
+    const raw = await secureGet(TASKS_KEY);
+    return raw ? (JSON.parse(raw) as any[]) : null;
+  } catch { return null; }
+}
+
+export async function saveHoraApiData(items: any[]): Promise<void> {
+  await secureSet(HORA_KEY, JSON.stringify(items));
+}
+
+export async function getHoraApiData(): Promise<any[] | null> {
+  try {
+    const raw = await secureGet(HORA_KEY);
+    return raw ? (JSON.parse(raw) as any[]) : null;
+  } catch { return null; }
 }
 
 export async function apiPost<T = any>(

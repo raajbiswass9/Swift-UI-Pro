@@ -30,7 +30,7 @@ function RootLayoutNav() {
       } else if (!hasOnboarded) {
         router.replace('/welcome');
       } else {
-        router.replace('/(tabs)');
+        router.replace('/init');
       }
     }
   }, [isLoading, isRegistered, hasOnboarded]);
@@ -41,6 +41,7 @@ function RootLayoutNav() {
       <Stack.Screen name="verify-otp" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="welcome" />
       <Stack.Screen name="birth-info" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="init" options={{ animation: 'fade' }} />
       <Stack.Screen name="edit-birth-info" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="+not-found" />

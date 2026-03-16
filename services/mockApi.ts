@@ -1,6 +1,4 @@
 import userDataJson from '../mock-data/userData.json';
-import tasksJson from '../mock-data/tasks.json';
-import planetaryHoursJson from '../mock-data/planetaryHours.json';
 import dailyEnergyJson from '../mock-data/dailyEnergy.json';
 
 export interface BirthProfile {
@@ -80,8 +78,6 @@ export interface DailyEnergy {
   donts?: string[];
 }
 
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 function capitalizeHora(hora: string): string {
   if (!hora) return 'Sun';
   return hora.charAt(0).toUpperCase() + hora.slice(1).toLowerCase();
@@ -107,17 +103,22 @@ const PLANET_MEANINGS: Record<string, string> = {
   SATURN: 'Discipline, structure, and long-term planning',
 };
 
-// Build planet → [startTime, ...] lookup from the planetary hours JSON at load time
-const _rawHours = planetaryHoursJson as any;
-const _rawHoursItems: any[] = _rawHours.success && Array.isArray(_rawHours.data)
-  ? _rawHours.data
-  : (Array.isArray(_rawHours) ? _rawHours : []);
+function buildPlanetTimesMap(items: any[]): Record<string, string[]> {
+  const map: Record<string, string[]> = {};
+  for (const h of items) {
+    const planet = (h.planet ?? '').toUpperCase();
+    if (!map[planet]) map[planet] = [];
+    map[planet].push(formatIsoTime(h.startTime));
+  }
+  return map;
+}
 
-const PLANET_TIMES_MAP: Record<string, string[]> = {};
-for (const h of _rawHoursItems) {
-  const planet = (h.planet ?? '').toUpperCase();
-  if (!PLANET_TIMES_MAP[planet]) PLANET_TIMES_MAP[planet] = [];
-  PLANET_TIMES_MAP[planet].push(formatIsoTime(h.startTime));
+let _horaCache: any[] | null = null;
+let _planetTimesMap: Record<string, string[]> = {};
+
+export function setHoraCache(data: any[]): void {
+  _horaCache = data;
+  _planetTimesMap = buildPlanetTimesMap(data);
 }
 
 export function transformApiTask(raw: any): Task {
@@ -130,7 +131,7 @@ export function transformApiTask(raw: any): Task {
     suggestedTimes = raw.suggestedTimeStart.map((t: string) => formatIsoTime(t));
   } else {
     const horaKey = (raw.suggestedHora ?? raw.suggestedPlanet ?? '').toUpperCase();
-    suggestedTimes = PLANET_TIMES_MAP[horaKey] ?? [];
+    suggestedTimes = _planetTimesMap[horaKey] ?? [];
   }
 
   return {
@@ -147,19 +148,6 @@ export function transformApiTask(raw: any): Task {
   };
 }
 
-export async function getUser(): Promise<User> {
-  await delay(300);
-  const raw = userDataJson as any;
-  return (raw.success && raw.data ? raw.data : raw) as User;
-}
-
-export async function getTasks(): Promise<Task[]> {
-  await delay(300);
-  const raw = tasksJson as any;
-  const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
-  return items.map(transformApiTask);
-}
-
 function transformApiPlanetaryHour(raw: any): PlanetaryHour {
   const planet = capitalizeHora(raw.planet ?? '');
   const categories: string[] = (raw.suggestedCategories ?? []).map(
@@ -173,20 +161,22 @@ function transformApiPlanetaryHour(raw: any): PlanetaryHour {
     startMs,
     endMs,
     planet,
-    meaning: PLANET_MEANINGS[raw.planet] ?? categories.join(', '),
+    meaning: PLANET_MEANINGS[raw.planet?.toUpperCase()] ?? categories.join(', '),
     suggestedCategories: categories,
   };
 }
 
+export async function getUser(): Promise<User> {
+  const raw = userDataJson as any;
+  return (raw.success && raw.data ? raw.data : raw) as User;
+}
+
 export async function getPlanetaryHours(): Promise<PlanetaryHour[]> {
-  await delay(300);
-  const raw = planetaryHoursJson as any;
-  const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);
+  const items = _horaCache ?? [];
   return items.map(transformApiPlanetaryHour);
 }
 
 export async function getDailyEnergy(): Promise<DailyEnergy> {
-  await delay(300);
   return dailyEnergyJson as DailyEnergy;
 }
 

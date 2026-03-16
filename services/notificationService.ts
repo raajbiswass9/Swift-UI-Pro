@@ -1,6 +1,5 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import planetaryHoursJson from '@/mock-data/planetaryHours.json';
 
 export interface RawHora {
   planet: string;
@@ -27,9 +26,14 @@ function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 }
 
+let _horaCache: RawHora[] | null = null;
+
+export function setNotifHoraCache(data: RawHora[]): void {
+  _horaCache = data;
+}
+
 function getRawHoras(): RawHora[] {
-  const raw = planetaryHoursJson as any;
-  return (raw.success && Array.isArray(raw.data) ? raw.data : []) as RawHora[];
+  return _horaCache ?? [];
 }
 
 export async function requestNotificationPermissions(): Promise<boolean> {
@@ -70,29 +74,14 @@ export async function scheduleHoraNotifications(tasks: TaskForNotif[]): Promise<
     await Notifications.scheduleNotificationAsync({
       content: {
         title: `${emoji} ${capitalize(planet)} Hora begins`,
-        body: `Aligned tasks: ${taskNames}`,
+        body: `Best time for: ${taskNames}`,
         sound: true,
-        data: { planet, tasks: matchingTasks.map(t => t.title) },
       },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: startDate,
-      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: startDate },
     });
     scheduled++;
+    if (scheduled >= 10) break;
   }
-
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: '⭐ CosmicDo Notifications Active',
-      body:
-        scheduled > 0
-          ? `${scheduled} hora alerts scheduled for your aligned tasks.`
-          : 'No upcoming horas with aligned tasks found today.',
-      sound: true,
-    },
-    trigger: null,
-  });
 }
 
 export async function cancelHoraNotifications(): Promise<void> {
@@ -100,11 +89,10 @@ export async function cancelHoraNotifications(): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
 }
 
-export function setupNotificationHandler() {
+export function setupNotificationHandler(): void {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
+      shouldShowAlert: true,
       shouldPlaySound: true,
       shouldSetBadge: false,
     }),
