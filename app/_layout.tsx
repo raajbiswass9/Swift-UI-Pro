@@ -20,21 +20,25 @@ setupNotificationHandler();
 SplashScreen.preventAutoHideAsync();
 
 function RootLayoutNav() {
-  const { hasOnboarded, isLoading } = useApp();
+  const { isRegistered, hasOnboarded, isLoading } = useApp();
 
   useEffect(() => {
     if (!isLoading) {
       SplashScreen.hideAsync();
-      if (!hasOnboarded) {
+      if (!isRegistered) {
+        router.replace('/register');
+      } else if (!hasOnboarded) {
         router.replace('/welcome');
       } else {
         router.replace('/(tabs)');
       }
     }
-  }, [isLoading, hasOnboarded]);
+  }, [isLoading, isRegistered, hasOnboarded]);
 
   return (
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+      <Stack.Screen name="register" options={{ animation: 'fade' }} />
+      <Stack.Screen name="verify-otp" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="welcome" />
       <Stack.Screen name="birth-info" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="edit-birth-info" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
@@ -45,17 +49,19 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
   });
 
   useEffect(() => {
-    if (!fontsLoaded) return;
-  }, [fontsLoaded]);
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError]);
 
-  if (!fontsLoaded) return null;
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <ErrorBoundary>

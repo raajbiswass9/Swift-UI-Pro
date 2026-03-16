@@ -14,6 +14,11 @@ interface AppContextValue {
   setUser: (user: User) => void;
   hasOnboarded: boolean;
   setHasOnboarded: (val: boolean) => void;
+  isRegistered: boolean;
+  userEmail: string | null;
+  pendingEmail: string | null;
+  setPendingEmail: (email: string) => void;
+  completeRegistration: (email: string) => Promise<void>;
   tasks: Task[];
   addTask: (
     title: string,
@@ -37,6 +42,8 @@ const STORAGE_KEYS = {
   tasks: 'cosmicdo_tasks_v3',
   onboarded: 'cosmicdo_onboarded',
   notifications: 'cosmicdo_notifications',
+  registered: 'cosmicdo_registered',
+  email: 'cosmicdo_email',
 };
 
 function getDefaultUser(): User {
@@ -66,6 +73,9 @@ function migrateUser(raw: any): User {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [hasOnboarded, setHasOnboardedState] = useState(false);
+  const [isRegistered, setIsRegisteredState] = useState(false);
+  const [userEmail, setUserEmailState] = useState<string | null>(null);
+  const [pendingEmail, setPendingEmailState] = useState<string | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -73,12 +83,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const [storedUser, storedTasks, storedOnboarded, storedNotif] = await Promise.all([
-          AsyncStorage.getItem(STORAGE_KEYS.user),
-          AsyncStorage.getItem(STORAGE_KEYS.tasks),
-          AsyncStorage.getItem(STORAGE_KEYS.onboarded),
-          AsyncStorage.getItem(STORAGE_KEYS.notifications),
-        ]);
+        const [storedUser, storedTasks, storedOnboarded, storedNotif, storedRegistered, storedEmail] =
+          await Promise.all([
+            AsyncStorage.getItem(STORAGE_KEYS.user),
+            AsyncStorage.getItem(STORAGE_KEYS.tasks),
+            AsyncStorage.getItem(STORAGE_KEYS.onboarded),
+            AsyncStorage.getItem(STORAGE_KEYS.notifications),
+            AsyncStorage.getItem(STORAGE_KEYS.registered),
+            AsyncStorage.getItem(STORAGE_KEYS.email),
+          ]);
 
         if (storedUser) {
           setUserState(migrateUser(JSON.parse(storedUser)));
@@ -95,10 +108,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         if (storedOnboarded === 'true') setHasOnboardedState(true);
-        if (storedNotif === 'true') {
-          setNotificationsEnabledState(true);
-        }
-      } catch (e) {
+        if (storedNotif === 'true') setNotificationsEnabledState(true);
+        if (storedRegistered === 'true') setIsRegisteredState(true);
+        if (storedEmail) setUserEmailState(storedEmail);
+      } catch {
         const raw = tasksJson as any;
         const items: any[] = raw.success && Array.isArray(raw.data) ? raw.data : [];
         setTasks(items.map(transformApiTask));
@@ -124,6 +137,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setHasOnboarded = async (val: boolean) => {
     setHasOnboardedState(val);
     await AsyncStorage.setItem(STORAGE_KEYS.onboarded, val ? 'true' : 'false');
+  };
+
+  const setPendingEmail = (email: string) => {
+    setPendingEmailState(email);
+  };
+
+  const completeRegistration = async (email: string) => {
+    setIsRegisteredState(true);
+    setUserEmailState(email);
+    await Promise.all([
+      AsyncStorage.setItem(STORAGE_KEYS.registered, 'true'),
+      AsyncStorage.setItem(STORAGE_KEYS.email, email),
+    ]);
   };
 
   const setNotificationsEnabled = async (val: boolean) => {
@@ -182,6 +208,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser,
     hasOnboarded,
     setHasOnboarded,
+    isRegistered,
+    userEmail,
+    pendingEmail,
+    setPendingEmail,
+    completeRegistration,
     tasks,
     addTask,
     deleteTask,
@@ -189,7 +220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     notificationsEnabled,
     setNotificationsEnabled,
     isLoading,
-  }), [user, hasOnboarded, tasks, notificationsEnabled, isLoading]);
+  }), [user, hasOnboarded, isRegistered, userEmail, pendingEmail, tasks, notificationsEnabled, isLoading]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
