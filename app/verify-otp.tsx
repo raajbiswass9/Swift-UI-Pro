@@ -21,7 +21,7 @@ import { useApp } from '@/context/AppContext';
 import { apiPost } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
 
-const OTP_LENGTH = 6;
+const OTP_LENGTH = 5;
 
 export default function VerifyOtpScreen() {
   const { pendingEmail, completeRegistration, hasOnboarded } = useApp();
@@ -46,11 +46,12 @@ export default function VerifyOtpScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      await apiPost('/api/v1/auth/register/verify', {
-        email: pendingEmail,
-        otp: otp.trim(),
-      });
-      await completeRegistration(pendingEmail);
+      const response = await apiPost<{ success: boolean; data: string }>(
+        '/api/v1/auth/register/verify',
+        { email: pendingEmail, type: 'register', code: otp.trim() }
+      );
+      const token = response.data;
+      await completeRegistration(pendingEmail, token);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (hasOnboarded) {
         router.replace('/(tabs)');

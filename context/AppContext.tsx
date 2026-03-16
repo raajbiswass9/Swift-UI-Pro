@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveAuthToken } from '@/lib/api';
 import { Task, TaskPriority, User, CATEGORY_PLANET_MAP, transformApiTask } from '@/services/mockApi';
 import {
   requestNotificationPermissions,
@@ -18,7 +19,7 @@ interface AppContextValue {
   userEmail: string | null;
   pendingEmail: string | null;
   setPendingEmail: (email: string) => void;
-  completeRegistration: (email: string) => Promise<void>;
+  completeRegistration: (email: string, token: string) => Promise<void>;
   tasks: Task[];
   addTask: (
     title: string,
@@ -143,12 +144,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingEmailState(email);
   };
 
-  const completeRegistration = async (email: string) => {
+  const completeRegistration = async (email: string, token: string) => {
     setIsRegisteredState(true);
     setUserEmailState(email);
     await Promise.all([
       AsyncStorage.setItem(STORAGE_KEYS.registered, 'true'),
       AsyncStorage.setItem(STORAGE_KEYS.email, email),
+      saveAuthToken(token),
     ]);
   };
 
