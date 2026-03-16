@@ -8,13 +8,13 @@ import {
   FlatList,
   Platform,
   Modal,
+  ScrollView,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import DatePicker from 'react-native-date-picker';
 import { CosmicBackground } from '@/components/CosmicBackground';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -101,7 +101,6 @@ function CityPickerModal({
       <View style={[pickerStyles.sheet, { paddingBottom: insets.bottom + 8 }]}>
         <View style={pickerStyles.handle} />
         <Text style={pickerStyles.title}>Select City</Text>
-
         <View style={pickerStyles.searchWrap}>
           <Ionicons name="search-outline" size={16} color={COLORS.textDim} style={pickerStyles.searchIcon} />
           <TextInput
@@ -119,7 +118,6 @@ function CityPickerModal({
             </Pressable>
           )}
         </View>
-
         <FlatList
           data={filtered}
           keyExtractor={item => item}
@@ -129,10 +127,7 @@ function CityPickerModal({
           renderItem={({ item }) => (
             <Pressable
               style={pickerStyles.cityRow}
-              onPress={() => {
-                Haptics.selectionAsync();
-                onSelect(item);
-              }}
+              onPress={() => { Haptics.selectionAsync(); onSelect(item); }}
             >
               <Ionicons name="location-outline" size={14} color={COLORS.accent} />
               <Text style={pickerStyles.cityText}>{item}</Text>
@@ -163,7 +158,6 @@ export default function BirthInfoScreen() {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showCityPicker, setShowCityPicker] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const [nameFocused, setNameFocused] = useState(false);
 
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -196,11 +190,10 @@ export default function BirthInfoScreen() {
 
   return (
     <CosmicBackground>
-      <KeyboardAwareScrollView
-        bottomOffset={24}
+      <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPadding + 16, paddingBottom: insets.bottom + 60 },
+          { paddingTop: topPadding + 16, paddingBottom: insets.bottom + 80 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -223,10 +216,7 @@ export default function BirthInfoScreen() {
 
             {/* NAME */}
             <View style={styles.fieldWrap}>
-              <View style={styles.fieldLabel}>
-                <Ionicons name="person-outline" size={14} color={COLORS.accent} />
-                <Text style={styles.fieldLabelText}>Your Name</Text>
-              </View>
+              <Text style={styles.fieldLabel}>Your Name</Text>
               <View style={[styles.inputWrap, nameFocused && styles.inputWrapFocused]}>
                 <TextInput
                   style={styles.input}
@@ -244,80 +234,58 @@ export default function BirthInfoScreen() {
 
             <View style={styles.divider} />
 
-            {/* BIRTH DATE — native picker */}
+            {/* BIRTH DATE */}
             <View style={styles.fieldWrap}>
-              <View style={styles.fieldLabel}>
-                <Ionicons name="calendar-outline" size={14} color={COLORS.accent} />
-                <Text style={styles.fieldLabelText}>Birth Date</Text>
-                <Text style={styles.required}>*</Text>
-              </View>
-              <Pressable
-                style={[styles.inputWrap, styles.pickerRow, !dateObj && styles.inputWrapEmpty]}
-                onPress={() => setShowDatePicker(true)}
-              >
-                <Text style={[styles.pickerValueText, !dateObj && styles.pickerPlaceholderText]}>
-                  {dateObj ? formatDisplayDate(dateObj) : 'Select birth date'}
+              <Text style={styles.fieldLabel}>
+                Birth Date <Text style={styles.required}>*</Text>
+              </Text>
+              <Pressable onPress={() => setShowDatePicker(true)}>
+                <Text style={dateObj ? styles.pickerValue : styles.pickerPlaceholder}>
+                  {dateObj ? formatDisplayDate(dateObj) : 'Tap to select'}
                 </Text>
-                <Ionicons name="calendar" size={16} color={dateObj ? COLORS.accent : COLORS.textDim} style={styles.pickerIcon} />
               </Pressable>
-              {!dateObj && (
-                <Text style={styles.hint}>Required for planetary calculations</Text>
-              )}
             </View>
 
             <View style={styles.divider} />
 
-            {/* BIRTH TIME — native picker */}
+            {/* BIRTH TIME */}
             <View style={styles.fieldWrap}>
-              <View style={styles.fieldLabel}>
-                <Ionicons name="time-outline" size={14} color={COLORS.accent} />
-                <Text style={styles.fieldLabelText}>Birth Time</Text>
-                <Text style={styles.optional}>(optional)</Text>
-              </View>
-              <Pressable
-                style={[styles.inputWrap, styles.pickerRow]}
-                onPress={() => setShowTimePicker(true)}
-              >
-                <Text style={[styles.pickerValueText, !timeObj && styles.pickerPlaceholderText]}>
-                  {timeObj ? formatDisplayTime(timeObj) : 'Select birth time'}
-                </Text>
-                <Ionicons name="time" size={16} color={timeObj ? COLORS.accent : COLORS.textDim} style={styles.pickerIcon} />
-              </Pressable>
-              {timeObj ? (
-                <Pressable onPress={() => setTimeObj(null)} hitSlop={8}>
-                  <Text style={styles.clearText}>Clear time</Text>
+              <Text style={styles.fieldLabel}>
+                Birth Time <Text style={styles.optional}>(optional)</Text>
+              </Text>
+              <View style={styles.timeRow}>
+                <Pressable onPress={() => setShowTimePicker(true)}>
+                  <Text style={timeObj ? styles.pickerValue : styles.pickerPlaceholder}>
+                    {timeObj ? formatDisplayTime(timeObj) : 'Tap to select'}
+                  </Text>
                 </Pressable>
-              ) : (
-                <Text style={styles.hint}>Optional — adds natal chart accuracy</Text>
-              )}
+                {timeObj && (
+                  <Pressable onPress={() => setTimeObj(null)} hitSlop={8}>
+                    <Text style={styles.clearText}>Clear</Text>
+                  </Pressable>
+                )}
+              </View>
             </View>
 
             <View style={styles.divider} />
 
-            {/* BIRTH LOCATION — city picker */}
+            {/* BIRTH LOCATION */}
             <View style={styles.fieldWrap}>
-              <View style={styles.fieldLabel}>
-                <Ionicons name="location-outline" size={14} color={COLORS.accent} />
-                <Text style={styles.fieldLabelText}>Birth Location</Text>
-                <Text style={styles.optional}>(optional)</Text>
-              </View>
-              <Pressable
-                style={[styles.inputWrap, styles.pickerRow]}
-                onPress={() => {
-                  setCityQuery(city);
-                  setShowCityPicker(true);
-                }}
-              >
-                <Text style={[styles.pickerValueText, !city && styles.pickerPlaceholderText]}>
-                  {city || 'Select city'}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={COLORS.textDim} style={styles.pickerIcon} />
-              </Pressable>
-              {city ? (
-                <Pressable onPress={() => setCity('')} hitSlop={8}>
-                  <Text style={styles.clearText}>Clear city</Text>
+              <Text style={styles.fieldLabel}>
+                Birth Location <Text style={styles.optional}>(optional)</Text>
+              </Text>
+              <View style={styles.timeRow}>
+                <Pressable onPress={() => { setCityQuery(city); setShowCityPicker(true); }}>
+                  <Text style={city ? styles.pickerValue : styles.pickerPlaceholder}>
+                    {city || 'Select city'}
+                  </Text>
                 </Pressable>
-              ) : null}
+                {city ? (
+                  <Pressable onPress={() => setCity('')} hitSlop={8}>
+                    <Text style={styles.clearText}>Clear</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
 
           </CosmicCard>
@@ -336,9 +304,8 @@ export default function BirthInfoScreen() {
             disabled={!isValid}
           />
         </Animated.View>
-      </KeyboardAwareScrollView>
+      </ScrollView>
 
-      {/* Native Date Picker */}
       {Platform.OS !== 'web' && (
         <DatePicker
           modal
@@ -359,7 +326,6 @@ export default function BirthInfoScreen() {
         />
       )}
 
-      {/* Native Time Picker */}
       {Platform.OS !== 'web' && (
         <DatePicker
           modal
@@ -383,10 +349,7 @@ export default function BirthInfoScreen() {
         visible={showCityPicker}
         query={cityQuery}
         onQueryChange={setCityQuery}
-        onSelect={(selected) => {
-          setCity(selected);
-          setShowCityPicker(false);
-        }}
+        onSelect={(selected) => { setCity(selected); setShowCityPicker(false); }}
         onClose={() => setShowCityPicker(false)}
       />
     </CosmicBackground>
@@ -429,30 +392,23 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   fieldWrap: {
-    gap: 7,
-    paddingVertical: 4,
+    gap: 8,
+    paddingVertical: 6,
   },
   fieldLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  fieldLabelText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
     color: COLORS.textSecondary,
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
   required: {
-    fontSize: 12,
     color: '#FF5E5E',
-    fontFamily: 'Inter_600SemiBold',
   },
   optional: {
     fontSize: 10,
-    color: COLORS.textDim,
     fontFamily: 'Inter_400Regular',
+    color: COLORS.textDim,
     textTransform: 'none',
     letterSpacing: 0,
   },
@@ -462,8 +418,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  inputWrapEmpty: {
-    borderColor: COLORS.border,
+  inputWrapFocused: {
+    borderColor: COLORS.accent + '70',
   },
   input: {
     paddingHorizontal: 14,
@@ -472,41 +428,31 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: COLORS.text,
   },
-  pickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-  },
-  pickerValueText: {
+  pickerValue: {
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
-    color: COLORS.text,
-    flex: 1,
+    color: COLORS.accent,
   },
-  pickerPlaceholderText: {
+  pickerPlaceholder: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
     color: COLORS.textDim,
   },
-  pickerIcon: {
-    marginLeft: 8,
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
   },
   clearText: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: COLORS.accent,
-    marginTop: -2,
-  },
-  hint: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: COLORS.textDim,
-    marginTop: -2,
+    textDecorationLine: 'underline',
   },
   divider: {
     height: 1,
     backgroundColor: COLORS.separator,
-    marginVertical: 6,
+    marginVertical: 4,
   },
   infoCard: {
     flexDirection: 'row',
